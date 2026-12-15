@@ -7,16 +7,29 @@ Maintains conversation history for follow-up questions.
 Usage:
     python agent.py --pdf path/to/document.pdf
     python agent.py --pdf report.pdf --question "What is the main finding?"
+
+Config:
+    Set LLM_PROVIDER in .env (openai|nvidia|anthropic|ollama|custom)
+    Or use root .env at project level
 """
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from llama_index.core import SimpleDirectoryReader, VectorStoreIndex
 from llama_index.core.memory import ChatMemoryBuffer
-from llama_index.llms.openai import OpenAI
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
 load_dotenv()
 
 
@@ -29,8 +42,13 @@ def build_index(pdf_path: str) -> VectorStoreIndex:
     return index
 
 
+def get_llm():
+    """Get LLM instance using shared config."""
+    return create_llm(temperature=0)
+
+
 def interactive_qa(index: VectorStoreIndex):
-    llm = OpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_llm()
     memory = ChatMemoryBuffer.from_defaults(token_limit=4096)
     chat_engine = index.as_chat_engine(
         chat_mode="context",
@@ -65,7 +83,15 @@ def main():
     parser = argparse.ArgumentParser(description="PDF Q&A Agent")
     parser.add_argument("--pdf", required=True, help="Path to PDF file")
     parser.add_argument("--question", help="Single question (omit for interactive mode)")
+    parser.add_argument("--provider", help="LLM provider override (openai|nvidia|anthropic|ollama|custom)")
+    parser.add_argument("--model", help="Model name override")
     args = parser.parse_args()
+
+    # Override LLM config if provided
+    if args.provider or args.model:
+        os.environ["LLM_PROVIDER"] = args.provider or os.getenv("LLM_PROVIDER", "openai")
+        if args.model:
+            os.environ[f"{os.environ['LLM_PROVIDER'].upper()}_DEFAULT_MODEL"] = args.model
 
     index = build_index(args.pdf)
 

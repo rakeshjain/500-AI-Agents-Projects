@@ -11,18 +11,29 @@ Usage:
 
 import argparse
 import os
+import sys
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
 
 from dotenv import load_dotenv
 from langchain_community.vectorstores import FAISS
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 SAMPLE_KB = [
     "Product: CloudSync Pro. Features: real-time sync across 5 devices, 1TB storage, offline mode, version history 30 days.",
@@ -37,14 +48,12 @@ SAMPLE_KB = [
 
 ESCALATION_KEYWORDS = ["refund", "lawsuit", "furious", "fraud", "broken", "data loss", "cancel account", "charge", "billing error"]
 
-
 class SupportState(TypedDict):
     messages: Annotated[list, add_messages]
     user_input: str
     retrieved_context: str
     response: str
     escalate: bool
-
 
 def retrieve_context(state: SupportState) -> SupportState:
     query = state["user_input"]
@@ -59,15 +68,13 @@ def retrieve_context(state: SupportState) -> SupportState:
     context = "\n".join(d.page_content for d in docs)
     return {"retrieved_context": context}
 
-
 def check_escalation(state: SupportState) -> SupportState:
     text = state["user_input"].lower()
     needs_escalation = any(kw in text for kw in ESCALATION_KEYWORDS)
     return {"escalate": needs_escalation}
 
-
 def generate_response(state: SupportState) -> SupportState:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.2)
+    llm = create_llm(temperature=0.2)
     conversation = state["messages"][:-1]  # exclude latest user msg
 
     if state.get("escalate"):
@@ -87,10 +94,8 @@ Be friendly, concise, and solution-focused. If unsure, say so honestly."""),
 
     return {"response": response_text, "messages": [AIMessage(content=response_text)]}
 
-
 def route_after_escalation_check(state: SupportState) -> Literal["generate", "generate"]:
     return "generate"
-
 
 def build_graph():
     graph = StateGraph(SupportState)
@@ -102,7 +107,6 @@ def build_graph():
     graph.add_edge("check_escalation", "generate")
     graph.add_edge("generate", END)
     return graph.compile()
-
 
 def load_kb_texts(kb_dir: str | None) -> list[str]:
     if not kb_dir:
@@ -121,7 +125,6 @@ def load_kb_texts(kb_dir: str | None) -> list[str]:
         raise ValueError(f"No .txt or .md files found in knowledge base directory: {kb_dir}")
 
     return texts
-
 
 def main():
     parser = argparse.ArgumentParser(description="Customer Support Agent")
@@ -151,7 +154,6 @@ def main():
 
         escalation_indicator = " [ESCALATED]" if state.get("escalate") else ""
         print(f"\nAgent{escalation_indicator}: {state['response']}\n")
-
 
 if __name__ == "__main__":
     main()

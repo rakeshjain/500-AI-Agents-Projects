@@ -11,12 +11,23 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 SYSTEM_PROMPT = """You are an expert code reviewer. Analyze the provided code and return a structured review covering:
 
@@ -28,16 +39,14 @@ SYSTEM_PROMPT = """You are an expert code reviewer. Analyze the provided code an
 
 Format: Use markdown. Rate overall quality as: 🟢 Good / 🟡 Needs Work / 🔴 Critical Issues."""
 
-
 def review_code(code: str, language: str = "python") -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
+    llm = create_llm(temperature=0)
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=f"Review this {language} code:\n\n```{language}\n{code}\n```"),
     ]
     response = llm.invoke(messages)
     return response.content
-
 
 def main():
     parser = argparse.ArgumentParser(description="Code Review Agent")
@@ -61,7 +70,6 @@ def main():
     print("📋 CODE REVIEW")
     print("=" * 60)
     print(review)
-
 
 if __name__ == "__main__":
     main()

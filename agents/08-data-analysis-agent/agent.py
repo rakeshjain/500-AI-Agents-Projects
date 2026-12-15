@@ -11,14 +11,24 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 import pandas as pd
 from dotenv import load_dotenv
 from langchain_experimental.agents import create_pandas_dataframe_agent
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 def create_sample_data(path: str):
     """Creates a sample sales dataset for demo."""
@@ -47,7 +57,6 @@ def create_sample_data(path: str):
     df.to_csv(path, index=False)
     return df
 
-
 def main():
     parser = argparse.ArgumentParser(description="Data Analysis Agent")
     parser.add_argument("--file", default="sample_data.csv", help="CSV or Excel file to analyze")
@@ -74,7 +83,7 @@ def main():
         print("Run again with --allow-dangerous-code only with trusted prompts and non-sensitive data.")
         return
 
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
+    llm = create_llm(temperature=0)
     agent = create_pandas_dataframe_agent(
         llm,
         df,
@@ -100,7 +109,6 @@ def main():
                 continue
             result = agent.invoke({"input": question})
             print(f"\nAgent: {result['output']}\n")
-
 
 if __name__ == "__main__":
     main()

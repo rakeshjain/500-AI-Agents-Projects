@@ -12,16 +12,26 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from crewai import Agent, Crew, Process, Task
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 def build_email_crew(context: str, tone: str, recipient: str) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+    llm = create_llm(temperature=0.3)
 
     analyst = Agent(
         role="Email Context Analyst",
@@ -70,7 +80,6 @@ Keep it concise — under 200 words for the body.""",
     result = crew.kickoff()
     return str(result)
 
-
 def main():
     parser = argparse.ArgumentParser(description="Email Drafting Agent")
     parser.add_argument("--context", default="Follow up on our product demo from last Tuesday. They seemed interested but haven't responded.", help="Email context/purpose")
@@ -85,7 +94,6 @@ def main():
     print("📧 DRAFTED EMAIL")
     print("=" * 60)
     print(email)
-
 
 if __name__ == "__main__":
     main()

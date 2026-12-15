@@ -13,13 +13,24 @@ import argparse
 import json
 import os
 import re
+import sys
 from datetime import date, datetime
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 NOTES_PROMPT = """You are a professional meeting note-taker. Convert the meeting transcript into structured notes as JSON:
 {
@@ -64,7 +75,6 @@ John: Agreed. We'll put it in Q1 backlog.
 Sarah: Any other blockers? No? Okay. Same time next week, November 10th.
 """
 
-
 def parse_json_response(text: str) -> dict:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -75,16 +85,14 @@ def parse_json_response(text: str) -> dict:
         cleaned = match.group(0)
     return json.loads(cleaned)
 
-
 def generate_meeting_notes(transcript: str) -> dict:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
     messages = [
         SystemMessage(content=NOTES_PROMPT),
         HumanMessage(content=f"Meeting transcript:\n\n{transcript}"),
     ]
     response = llm.invoke(messages)
     return parse_json_response(response.content)
-
 
 def format_notes(notes: dict) -> str:
     lines = [
@@ -110,7 +118,6 @@ def format_notes(notes: dict) -> str:
         lines += ["", f"**Next Meeting:** {notes['next_meeting']}"]
 
     return "\n".join(lines)
-
 
 def main():
     parser = argparse.ArgumentParser(description="Meeting Notes Agent")
@@ -146,7 +153,6 @@ def main():
     with open(output_file, "w") as f:
         f.write(formatted)
     print(f"\n✅ Saved to: {output_file}")
-
 
 if __name__ == "__main__":
     main()

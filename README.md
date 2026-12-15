@@ -1,4 +1,4 @@
-# 500+ AI Agent Projects & Use Cases
+# AI Agent Projects & Use Cases
 
 <div align="center">
 
@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-red?style=for-the-badge)](LICENSE)
 [![Last Commit](https://img.shields.io/github/last-commit/ashishpatel26/500-AI-Agents-Projects?style=for-the-badge)](https://github.com/ashishpatel26/500-AI-Agents-Projects/commits/main)
 
-**The most comprehensive collection of AI agent projects, use cases, and working implementations.**
+**A catalog of AI agent projects, use cases, and working implementations.**
 
 [🚀 Quick Start](#-quick-start) • [🗺️ Browse Agents](#-browse-by-framework) • [🏭 By Industry](#-industry-use-cases) • [🤝 Contribute](#-contributing) • [📊 Frameworks Compared](#-framework-comparison)
 
@@ -21,7 +21,15 @@
 
 ## What is this?
 
-A curated collection of **500+ AI agent projects** — production examples, tutorials, and working code spanning every major framework (LangGraph, CrewAI, AutoGen, Agno) and industry (Healthcare, Finance, Education, Cybersecurity, and more).
+A curated catalog of AI agent projects — production examples, tutorials, and working code spanning every major framework (LangGraph, CrewAI, AutoGen, Agno) and industry (Healthcare, Finance, Education, Cybersecurity, and more).
+
+**What's in here today:**
+
+| | Count | What it is |
+|---|---|---|
+| 🏃 **Runnable agents** | 21 | Complete, self-contained implementations in [`agents/`](agents/) — run them locally |
+| 📋 **Curated use cases** | 112 | External projects, notebooks, and tutorials in the tables below |
+| 🎓 **Course lessons** | 3 | A hands-on CrewAI + FastMCP course in [`crewai_mcp_course/`](crewai_mcp_course/) |
 
 **Who it's for:**
 - 🧑‍💻 **Developers** building their first or next AI agent
@@ -40,14 +48,108 @@ Pick a framework and run an agent in under 5 minutes:
 git clone https://github.com/ashishpatel26/500-AI-Agents-Projects.git
 cd 500-AI-Agents-Projects
 
-# Run any agent from the agents/ directory
+# 1. Configure LLM provider (one-time, project-wide)
+cp .env.example .env
+# Edit .env to set your LLM_PROVIDER and API keys (see Configuration below)
+
+# 2. Run any agent from the agents/ directory
 cd agents/01-web-research-agent
 pip install -r requirements.txt
-cp .env.example .env        # add your API key
+# Optional: cp .env.example .env  # for agent-specific overrides
 python agent.py
 ```
 
-> All agents in `agents/` are self-contained with their own `requirements.txt` and `.env.example`. No monorepo setup needed.
+> Every agent folder has its own `requirements.txt` and `.env.example`.
+> Agents also share the **`config.py` module at the repo root**, which resolves the LLM
+> provider. Run agents from inside their own folder — the agent adds the repo root to
+> `sys.path` itself.
+> Set `LLM_PROVIDER` in the root `.env` (project-wide) or an agent's `.env` (per-agent override).
+
+## 🔧 Configuration: Multi-Provider LLM Support
+
+All LLM-backed agents support multiple providers via a unified config system. Configure once at the project root, or override per agent.
+
+### Supported Providers
+
+| Provider | `LLM_PROVIDER` | Use Case | Extra dependency |
+|---|---|---|---|
+| **OpenAI** | `openai` | Default, GPT-4o, GPT-4o-mini | `langchain-openai` (already included) |
+| **NVIDIA NIM** | `nvidia` | Llama, Nemotron, Mistral via NVIDIA API | none — OpenAI-compatible |
+| **Anthropic** | `anthropic` | Claude 3.5 Sonnet, Haiku | `langchain-anthropic` (included) |
+| **Ollama** | `ollama` | Local models (Llama 3.1, Qwen, etc.) | none — OpenAI-compatible |
+| **Custom** | `custom` | Any OpenAI-compatible endpoint | none — OpenAI-compatible |
+
+### Project-Wide Config (Root `.env`)
+
+```bash
+cp .env.example .env
+# Edit .env with your preferred provider and API keys
+```
+
+**Example — NVIDIA NIM:**
+```env
+LLM_PROVIDER=nvidia
+NVIDIA_API_KEY=nvapi-xxxxxxxxxxxx
+NVIDIA_API_BASE=https://integrate.api.nvidia.com/v1
+NVIDIA_DEFAULT_MODEL=meta/llama-3.1-70b-instruct
+```
+
+**Example — Ollama (Local):**
+```env
+LLM_PROVIDER=ollama
+OLLAMA_API_BASE=http://localhost:11434/v1
+OLLAMA_DEFAULT_MODEL=llama3.1:70b
+```
+
+**Example — Anthropic:**
+```env
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxx
+ANTHROPIC_DEFAULT_MODEL=claude-3-5-sonnet-20241022
+```
+
+### Per-Agent Override (Agent's `.env`)
+
+Any agent can override the root config by creating its own `.env`:
+
+```bash
+cd agents/01-web-research-agent
+cat > .env << 'EOF'
+LLM_PROVIDER=ollama
+OLLAMA_DEFAULT_MODEL=qwen2.5:72b
+EOF
+```
+
+### CLI Overrides
+
+Two agents accept runtime overrides — `01-web-research-agent` and `03-pdf-qa-agent`:
+
+```bash
+python agent.py --provider nvidia --model meta/llama-3.1-70b-instruct
+```
+
+The other agents read the provider from `.env` only.
+
+### How It Works
+
+The shared `config.py` module at the repo root:
+1. Loads root `.env` first (project defaults)
+2. Loads agent's local `.env` (overrides root)
+3. Creates provider-appropriate LLM client via `create_llm()`
+4. Returns `ChatOpenAI` (OpenAI/NVIDIA/Ollama/Custom) or `ChatAnthropic` (Anthropic)
+
+Every LLM-backed agent imports `from config import create_llm` instead of constructing a
+`ChatOpenAI` directly. Two exceptions: `21-pii-sanitization-agent` calls a REST API and
+uses no LLM at all, and the `crewai_mcp_course/` lessons use `ChatOpenAI` directly and do
+**not** read the shared config.
+
+### Provider caveats
+
+- **Embeddings are still OpenAI-only.** `13-customer-support-agent` uses `OpenAIEmbeddings`
+  and `03-pdf-qa-agent` builds a LlamaIndex index with OpenAI embeddings, so both need
+  `OPENAI_API_KEY` even when the LLM itself points elsewhere.
+- **LlamaIndex needs the LangChain bridge.** `03-pdf-qa-agent` requires
+  `llama-index-llms-langchain` to wrap the shared client.
 
 ---
 
@@ -56,11 +158,13 @@ python agent.py
 | I want to... | Go to |
 |---|---|
 | Run a working agent right now | [`agents/`](agents/) |
+| Browse the 21 runnable agents | [Agent Index](agents/README.md) |
 | Browse by AI framework | [Framework-wise Use Cases](#-browse-by-framework) |
 | Browse by industry | [Industry Use Cases](#-industry-use-cases) |
 | Understand which framework to use | [Framework Comparison](#-framework-comparison) |
 | Add my own agent | [Contributing](CONTRIBUTION.md) |
 | Learn with a course | [`crewai_mcp_course/`](crewai_mcp_course/) |
+| Browse the site | [Web Atlas](#-web-atlas) |
 
 ---
 
@@ -81,6 +185,37 @@ Choosing a framework? Here's when to use each:
 - Need stateful graphs + RAG → **LangGraph**
 - Building code-writing / research agents → **AutoGen**
 - Enterprise document pipelines → **LlamaIndex**
+
+---
+
+## 🏃 Runnable Agents
+
+21 working implementations live in [`agents/`](agents/). Full index with framework,
+difficulty, and run commands: [agents/README.md](agents/README.md).
+
+| # | Agent | Framework | What it does |
+|---|---|---|---|
+| 01 | [Web Research](agents/01-web-research-agent/) | LangGraph | Searches the web, synthesizes a structured report |
+| 02 | [Code Review](agents/02-code-review-agent/) | LangChain | Reviews code for bugs, security, performance, style |
+| 03 | [PDF Q&A](agents/03-pdf-qa-agent/) | LlamaIndex | Indexes a PDF and answers questions about it |
+| 04 | [SQL Query](agents/04-sql-query-agent/) | LangChain | Answers natural-language questions over a SQL database |
+| 05 | [Email Drafting](agents/05-email-drafting-agent/) | CrewAI | Two-agent crew drafts a professional email |
+| 06 | [News Summarizer](agents/06-news-summarizer-agent/) | LangChain | Fetches news and produces a structured briefing |
+| 07 | [GitHub Issue Triager](agents/07-github-issue-triager/) | LangChain | Labels, categorises, and routes an issue |
+| 08 | [Data Analysis](agents/08-data-analysis-agent/) | LangChain | Natural-language questions over a CSV/Excel file |
+| 09 | [Resume Parser](agents/09-resume-parser-agent/) | LangChain | Parses a resume to JSON and scores job fit |
+| 10 | [Meeting Notes](agents/10-meeting-notes-agent/) | LangChain | Turns a transcript into notes with action items |
+| 11 | [Stock Research](agents/11-stock-research-agent/) | LangChain | Live fundamentals plus AI investment analysis |
+| 12 | [Travel Planner](agents/12-travel-planner-agent/) | CrewAI | Three-agent crew builds an itinerary and budget |
+| 13 | [Customer Support](agents/13-customer-support-agent/) | LangGraph | RAG support agent with escalation routing |
+| 14 | [Social Media](agents/14-social-media-agent/) | CrewAI | Platform-optimised posts for X, LinkedIn, Instagram |
+| 15 | [Unit Test Generator](agents/15-unit-test-generator/) | LangChain | Generates a pytest suite from Python code |
+| 16 | [Documentation Writer](agents/16-documentation-writer/) | LangChain | Writes a README and adds docstrings |
+| 17 | [Recipe](agents/17-recipe-agent/) | LangChain | Suggests recipes from available ingredients |
+| 18 | [Job Application](agents/18-job-application-agent/) | CrewAI | Cover letter, resume bullets, interview prep |
+| 19 | [Competitive Analysis](agents/19-competitive-analysis-agent/) | LangGraph | Identifies competitors and writes a strategy report |
+| 20 | [Multi-Agent Debate](agents/20-multi-agent-debate/) | LangChain | Two agents debate, an AI judge scores |
+| 21 | [PII Sanitization](agents/21-pii-sanitization-agent/) | None (REST API) | Redacts PII via the TrustBoost API (no LLM) |
 
 ---
 
@@ -292,6 +427,39 @@ Contributions are welcome! 🎉 This repo grows through community contributions.
 4. Open a PR using the PR template
 
 See [CONTRIBUTION.md](CONTRIBUTION.md) for full requirements (metadata.yaml, requirements.txt, etc.).
+
+---
+
+## 🌐 Web Atlas
+
+[`web/`](web/) is a React + Vite single-page app that renders the catalog — the agent
+list, the use-case tables from this README, the course lessons, and the source of each
+agent's files — as a browsable site.
+
+```bash
+cd web
+npm install
+npm run dev      # local dev server
+npm run build    # production build to web/dist
+```
+
+It is deployed to GitHub Pages automatically on every push to `main` via
+[`.github/workflows/jekyll-gh-pages.yml`](.github/workflows/jekyll-gh-pages.yml).
+The Vite `base` path is `/500-AI-Agents-Projects/`, so it expects to be served from a
+project subpath.
+
+---
+
+## 🛠️ Scripts
+
+| Script | What it does |
+|---|---|
+| [`scripts/update_agents.py`](scripts/update_agents.py) | Rewrites agents that still build a `ChatOpenAI` directly to use the shared `config.py` |
+| [`scripts/star-history.mjs`](scripts/star-history.mjs) | Regenerates `images/star-history.svg` from the GitHub API |
+
+`update_agents.py` is idempotent — it skips agents already importing `create_llm`. It
+also adds the `import sys` / `from pathlib import Path` lines the shared-config block
+depends on, so agents stay importable after the rewrite.
 
 ---
 

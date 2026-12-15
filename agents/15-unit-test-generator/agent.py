@@ -11,12 +11,23 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 TEST_PROMPT = """You are an expert Python test engineer. Generate a comprehensive pytest test suite for the provided code.
 
@@ -42,14 +53,12 @@ def calculate_discount(price: float, discount_percent: float) -> float:
         raise ValueError("Discount must be between 0 and 100")
     return price * (1 - discount_percent / 100)
 
-
 def find_longest_word(text: str) -> str:
     """Find the longest word in a text string."""
     if not text or not text.strip():
         return ""
     words = text.split()
     return max(words, key=len)
-
 
 class ShoppingCart:
     def __init__(self):
@@ -74,16 +83,14 @@ class ShoppingCart:
         return sum(item["price"] * item["quantity"] for item in self.items.values())
 '''
 
-
 def generate_tests(code: str, filename: str = "module") -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
+    llm = create_llm(temperature=0)
     messages = [
         SystemMessage(content=TEST_PROMPT),
         HumanMessage(content=f"Generate tests for this Python code (from `{filename}`):\n\n```python\n{code}\n```"),
     ]
     response = llm.invoke(messages)
     return response.content
-
 
 def main():
     parser = argparse.ArgumentParser(description="Unit Test Generator")
@@ -122,7 +129,6 @@ def main():
     print(f"\nRun with: pytest {output_file} -v")
     print("\n" + "=" * 60)
     print(tests[:500] + "..." if len(tests) > 500 else tests)
-
 
 if __name__ == "__main__":
     main()

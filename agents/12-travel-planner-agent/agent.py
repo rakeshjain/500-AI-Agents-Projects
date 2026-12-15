@@ -12,16 +12,26 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from crewai import Agent, Crew, Process, Task
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 def build_travel_crew(destination: str, days: int, budget: float, interests: str) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.4)
+    llm = create_llm(temperature=0.4)
 
     researcher = Agent(
         role="Destination Researcher",
@@ -84,7 +94,6 @@ transportation. Flag if budget is tight and suggest adjustments.""",
 
     return str(crew.kickoff())
 
-
 def main():
     parser = argparse.ArgumentParser(description="Travel Planner Agent")
     parser.add_argument("--destination", default="Tokyo, Japan", help="Travel destination")
@@ -100,7 +109,6 @@ def main():
     print("🗺️  TRAVEL ITINERARY")
     print("=" * 60)
     print(itinerary)
-
 
 if __name__ == "__main__":
     main()

@@ -14,12 +14,23 @@ import argparse
 import json
 import os
 import re
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 PARSE_PROMPT = """Extract structured information from this resume and return JSON:
 {
@@ -56,7 +67,6 @@ FIT_PROMPT = """Given this candidate profile and job description, return JSON:
 }
 Return only valid JSON."""
 
-
 def parse_json_response(text: str) -> dict:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -66,7 +76,6 @@ def parse_json_response(text: str) -> dict:
     if match:
         cleaned = match.group(0)
     return json.loads(cleaned)
-
 
 def read_resume_text(path: str) -> str:
     if path.endswith(".pdf"):
@@ -81,23 +90,20 @@ def read_resume_text(path: str) -> str:
     with open(path) as f:
         return f.read()
 
-
 def parse_resume(text: str) -> dict:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
     messages = [SystemMessage(content=PARSE_PROMPT), HumanMessage(content=text)]
     response = llm.invoke(messages)
     return parse_json_response(response.content)
 
-
 def score_fit(profile: dict, job_desc: str) -> dict:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
     messages = [
         SystemMessage(content=FIT_PROMPT),
         HumanMessage(content=f"Candidate profile:\n{json.dumps(profile, indent=2)}\n\nJob description:\n{job_desc}"),
     ]
     response = llm.invoke(messages)
     return parse_json_response(response.content)
-
 
 SAMPLE_RESUME = """
 Jane Doe
@@ -130,7 +136,6 @@ B.S. Computer Science | UC Berkeley | 2017
 CERTIFICATIONS
 AWS Solutions Architect Associate
 """
-
 
 def main():
     parser = argparse.ArgumentParser(description="Resume Parser Agent")
@@ -168,7 +173,6 @@ def main():
         print(f"⚠️  Gaps: {', '.join(fit.get('gaps', ['None identified'])[:3])}")
         print(f"🎯 Recommendation: {fit.get('recommendation', 'N/A')}")
         print(f"💭 {fit.get('recommendation_reason', 'N/A')}")
-
 
 if __name__ == "__main__":
     main()

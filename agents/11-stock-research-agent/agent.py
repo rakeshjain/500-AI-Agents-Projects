@@ -1,5 +1,5 @@
 """
-Stock Research Agent using Agno + Yahoo Finance.
+Stock Research Agent using LangChain + Yahoo Finance.
 
 Provides comprehensive stock analysis: price data, financials,
 analyst ratings, and AI-powered investment summary.
@@ -11,10 +11,22 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 try:
     import yfinance as yf
@@ -23,8 +35,6 @@ except ImportError:
     HAS_YFINANCE = False
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
-
 
 def get_stock_data(ticker: str) -> dict:
     if not HAS_YFINANCE:
@@ -53,9 +63,8 @@ def get_stock_data(ticker: str) -> dict:
         "description": info.get("longBusinessSummary", "")[:500],
     }
 
-
 def analyze_stock(data: dict) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
 
     stock_info = "\n".join(f"{k}: {v}" for k, v in data.items() if k != "description")
 
@@ -67,7 +76,6 @@ def analyze_stock(data: dict) -> str:
     response = llm.invoke(messages)
     return response.content
 
-
 def format_number(n) -> str:
     if isinstance(n, (int, float)):
         if n >= 1e12:
@@ -78,7 +86,6 @@ def format_number(n) -> str:
             return f"${n/1e6:.2f}M"
         return f"${n:.2f}"
     return str(n)
-
 
 def main():
     parser = argparse.ArgumentParser(description="Stock Research Agent")
@@ -103,7 +110,6 @@ def main():
     print("-" * 40)
     analysis = analyze_stock(data)
     print(analysis)
-
 
 if __name__ == "__main__":
     main()

@@ -1,5 +1,5 @@
 """
-News Summarizer Agent using AutoGen.
+News Summarizer Agent using LangChain.
 
 Fetches news articles and produces structured summaries with key insights.
 
@@ -10,16 +10,26 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
-NEWS_API_KEY = os.getenv("NEWS_API_KEY")
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
+
+NEWS_API_KEY = os.getenv("NEWS_API_KEY")
 
 def fetch_news(topic: str, count: int = 5) -> list[dict]:
     if not NEWS_API_KEY:
@@ -35,9 +45,8 @@ def fetch_news(topic: str, count: int = 5) -> list[dict]:
     data = response.json()
     return data.get("articles", [])
 
-
 def summarize_news(topic: str, articles: list[dict]) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
 
     articles_text = "\n\n".join(
         f"Title: {a['title']}\nSource: {a.get('source', {}).get('name', 'Unknown')}\nSummary: {a.get('description', 'N/A')}"
@@ -51,7 +60,6 @@ def summarize_news(topic: str, articles: list[dict]) -> str:
 
     response = llm.invoke(messages)
     return response.content
-
 
 def main():
     parser = argparse.ArgumentParser(description="News Summarizer Agent")
@@ -69,7 +77,6 @@ def main():
     print(f"📋 NEWS BRIEFING: {args.topic.upper()}")
     print("=" * 60)
     print(summary)
-
 
 if __name__ == "__main__":
     main()

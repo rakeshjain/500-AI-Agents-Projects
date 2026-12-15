@@ -1,5 +1,5 @@
 """
-Multi-Agent Debate System using AutoGen-style orchestration.
+Multi-Agent Debate System using LangChain.
 
 Two AI agents debate a topic from opposing sides, moderated by a judge
 who declares a winner and synthesizes the key arguments.
@@ -11,20 +11,30 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 class DebateAgent:
     def __init__(self, name: str, position: str, expertise: str):
         self.name = name
         self.position = position
         self.expertise = expertise
-        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.6)
+        self.llm = create_llm(temperature=0.6)
         self.arguments = []
 
     def make_argument(self, topic: str, round_num: int, opponent_last_arg: str = "") -> str:
@@ -46,10 +56,9 @@ Keep response under 150 words. Round {round_num}."""
         self.arguments.append(argument)
         return argument
 
-
 class DebateJudge:
     def __init__(self):
-        self.llm = ChatOpenAI(model="gpt-4o", temperature=0)
+        self.llm = create_llm(temperature=0)
 
     def evaluate(self, topic: str, pro_agent: DebateAgent, con_agent: DebateAgent) -> dict:
         pro_args = "\n\n".join(f"Round {i+1}: {a}" for i, a in enumerate(pro_agent.arguments))
@@ -69,7 +78,6 @@ CON arguments ({con_agent.name}):
 Provide your verdict:"""),
         ])
         return {"verdict": response.content}
-
 
 def run_debate(topic: str, rounds: int = 2) -> None:
     pro = DebateAgent(
@@ -115,7 +123,6 @@ def run_debate(topic: str, rounds: int = 2) -> None:
     verdict = judge.evaluate(topic, pro, con)
     print(verdict["verdict"])
 
-
 def main():
     parser = argparse.ArgumentParser(description="Multi-Agent Debate System")
     parser.add_argument("--topic", default="AI will create more jobs than it eliminates over the next decade", help="Debate topic")
@@ -124,7 +131,6 @@ def main():
 
     rounds = max(1, min(4, args.rounds))
     run_debate(args.topic, rounds)
-
 
 if __name__ == "__main__":
     main()

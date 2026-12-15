@@ -7,20 +7,33 @@ a structured research report.
 Usage:
     python agent.py
     python agent.py --query "latest advances in quantum computing"
+
+Config:
+    Set LLM_PROVIDER in .env (openai|nvidia|anthropic|ollama|custom)
+    Or use root .env at project level
 """
 
 import argparse
 import os
+import sys
+from pathlib import Path
 from typing import Annotated, TypedDict
 
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 from langchain_tavily import TavilySearch
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 
-load_dotenv()
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 
 class ResearchState(TypedDict):
@@ -28,6 +41,8 @@ class ResearchState(TypedDict):
     query: str
     search_results: list[dict]
     report: str
+    provider: str | None
+    model: str | None
 
 
 def search_web(state: ResearchState) -> ResearchState:
@@ -43,7 +58,7 @@ def search_web(state: ResearchState) -> ResearchState:
 
 
 def synthesize_report(state: ResearchState) -> ResearchState:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(provider=state.get("provider"), model=state.get("model"), temperature=0)
 
     results_text = "\n\n".join(
         f"Source: {r.get('url', 'N/A')}\nTitle: {r.get('title', 'N/A')}\nContent: {r.get('content', '')[:500]}"
@@ -72,12 +87,21 @@ def build_graph() -> StateGraph:
 def main():
     parser = argparse.ArgumentParser(description="Web Research Agent")
     parser.add_argument("--query", default="latest advances in AI agents 2024", help="Research query")
+    parser.add_argument("--provider", help="LLM provider override (openai|nvidia|anthropic|ollama|custom)")
+    parser.add_argument("--model", help="Model name override")
     args = parser.parse_args()
 
     print(f"\n🔍 Researching: {args.query}\n")
 
     agent = build_graph()
-    result = agent.invoke({"query": args.query, "messages": [], "search_results": [], "report": ""})
+    result = agent.invoke({
+        "query": args.query,
+        "messages": [],
+        "search_results": [],
+        "report": "",
+        "provider": args.provider,
+        "model": args.model,
+    })
 
     print("=" * 60)
     print("📄 RESEARCH REPORT")

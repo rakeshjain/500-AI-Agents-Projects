@@ -1,5 +1,5 @@
 """
-Recipe Recommendation Agent using Agno-style single agent.
+Recipe Recommendation Agent using LangChain.
 
 Suggests recipes based on available ingredients, dietary restrictions,
 and time constraints.
@@ -13,12 +13,23 @@ import argparse
 import json
 import os
 import re
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 RECIPE_PROMPT = """You are a professional chef and nutritionist. Given available ingredients and constraints,
 suggest 3 recipes. Return JSON:
@@ -42,7 +53,6 @@ suggest 3 recipes. Return JSON:
 }
 Return only valid JSON."""
 
-
 def parse_json_response(text: str) -> dict:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -53,9 +63,8 @@ def parse_json_response(text: str) -> dict:
         cleaned = match.group(0)
     return json.loads(cleaned)
 
-
 def get_recipes(ingredients: list[str], diet: str, time_limit: int, servings: int) -> dict:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.5)
+    llm = create_llm(temperature=0.5)
 
     constraints = []
     if diet:
@@ -72,7 +81,6 @@ def get_recipes(ingredients: list[str], diet: str, time_limit: int, servings: in
 
     response = llm.invoke(messages)
     return parse_json_response(response.content)
-
 
 def display_recipe(recipe: dict):
     print(f"\n🍽️  {recipe.get('name', 'Recipe')} ({recipe.get('cuisine', 'N/A')})")
@@ -91,7 +99,6 @@ def display_recipe(recipe: dict):
         print(f"\n🥗 Nutrition: {n.get('calories', '?')} cal | Protein: {n.get('protein', '?')} | Carbs: {n.get('carbs', '?')} | Fat: {n.get('fat', '?')}")
     if recipe.get("tips"):
         print(f"\n💡 Chef's tip: {recipe['tips']}")
-
 
 def main():
     parser = argparse.ArgumentParser(description="Recipe Recommendation Agent")
@@ -119,7 +126,6 @@ def main():
     for recipe in recipes:
         display_recipe(recipe)
         print("\n" + "-" * 40)
-
 
 if __name__ == "__main__":
     main()

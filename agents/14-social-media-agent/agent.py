@@ -11,16 +11,26 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from crewai import Agent, Crew, Process, Task
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 def generate_social_content(topic: str, brand: str, platforms: list[str]) -> str:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
+    llm = create_llm(temperature=0.7)
 
     strategist = Agent(
         role="Social Media Strategist",
@@ -71,7 +81,6 @@ Make them platform-native — Twitter punchy, LinkedIn thoughtful, Instagram vis
 
     return str(crew.kickoff())
 
-
 def main():
     parser = argparse.ArgumentParser(description="Social Media Content Agent")
     parser.add_argument("--topic", default="How AI is transforming software development in 2025", help="Content topic")
@@ -89,7 +98,6 @@ def main():
     print("✍️  SOCIAL MEDIA CONTENT")
     print("=" * 60)
     print(content)
-
 
 if __name__ == "__main__":
     main()

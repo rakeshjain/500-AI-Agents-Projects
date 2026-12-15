@@ -13,17 +13,27 @@ Usage:
 import argparse
 import os
 import sqlite3
+import sys
+from pathlib import Path
 from urllib.parse import quote
 
 from dotenv import load_dotenv
 from langchain_community.utilities import SQLDatabase
-from langchain_openai import ChatOpenAI
 from langchain.agents import create_sql_agent
 from langchain.agents.agent_toolkits import SQLDatabaseToolkit
 from langchain.agents.agent_types import AgentType
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 def create_demo_database(db_path: str):
     """Creates a demo e-commerce SQLite database for testing."""
@@ -73,17 +83,15 @@ def create_demo_database(db_path: str):
     conn.commit()
     conn.close()
 
-
 def sqlite_uri(db_path: str, read_only: bool = True) -> str:
     abs_path = os.path.abspath(db_path)
     if read_only:
         return f"sqlite:///file:{quote(abs_path)}?mode=ro&uri=true"
     return f"sqlite:///{abs_path}"
 
-
 def build_agent(db_path: str, read_only: bool = True):
     db = SQLDatabase.from_uri(sqlite_uri(db_path, read_only=read_only))
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
     toolkit = SQLDatabaseToolkit(db=db, llm=llm)
     agent = create_sql_agent(
         llm=llm,
@@ -92,7 +100,6 @@ def build_agent(db_path: str, read_only: bool = True):
         verbose=False,
     )
     return agent, db
-
 
 def main():
     parser = argparse.ArgumentParser(description="SQL Query Agent")
@@ -124,7 +131,6 @@ def main():
                 continue
             result = agent.invoke({"input": question})
             print(f"\nAgent: {result['output']}\n")
-
 
 if __name__ == "__main__":
     main()

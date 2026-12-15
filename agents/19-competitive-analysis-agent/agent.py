@@ -12,16 +12,26 @@ Usage:
 
 import argparse
 import os
+import sys
+from pathlib import Path
 from typing import Annotated, TypedDict
 
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 class AnalysisState(TypedDict):
     messages: Annotated[list, add_messages]
@@ -31,9 +41,8 @@ class AnalysisState(TypedDict):
     competitor_analyses: dict[str, str]
     final_report: str
 
-
 def identify_competitors(state: AnalysisState) -> AnalysisState:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
     response = llm.invoke([
         SystemMessage(content="You are a market research analyst. List exactly 5 main competitors as a comma-separated list. Nothing else."),
         HumanMessage(content=f"Company: {state['company']}\nIndustry: {state['industry']}\n\nList 5 main competitors:"),
@@ -41,9 +50,8 @@ def identify_competitors(state: AnalysisState) -> AnalysisState:
     competitors = [c.strip() for c in response.content.split(",")][:5]
     return {"competitors": competitors, "messages": [response]}
 
-
 def analyze_competitor(state: AnalysisState) -> AnalysisState:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
     analyses = {}
 
     for competitor in state["competitors"]:
@@ -55,9 +63,8 @@ def analyze_competitor(state: AnalysisState) -> AnalysisState:
 
     return {"competitor_analyses": analyses}
 
-
 def generate_report(state: AnalysisState) -> AnalysisState:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
+    llm = create_llm(temperature=0)
 
     analyses_text = "\n\n".join(
         f"**{name}:**\n{analysis}"
@@ -76,7 +83,6 @@ def generate_report(state: AnalysisState) -> AnalysisState:
 
     return {"final_report": response.content, "messages": [response]}
 
-
 def build_graph():
     graph = StateGraph(AnalysisState)
     graph.add_node("identify", identify_competitors)
@@ -87,7 +93,6 @@ def build_graph():
     graph.add_edge("analyze", "report")
     graph.add_edge("report", END)
     return graph.compile()
-
 
 def main():
     parser = argparse.ArgumentParser(description="Competitive Analysis Agent")
@@ -112,7 +117,6 @@ def main():
     print("📊 COMPETITIVE ANALYSIS REPORT")
     print("=" * 60)
     print(result["final_report"])
-
 
 if __name__ == "__main__":
     main()

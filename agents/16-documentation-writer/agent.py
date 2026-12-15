@@ -12,13 +12,23 @@ Usage:
 import argparse
 import ast
 import os
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 def extract_structure(code: str) -> str:
     """Extract functions, classes, and their signatures from Python code."""
@@ -42,7 +52,6 @@ def extract_structure(code: str) -> str:
         return "\n".join(structure)
     except Exception:
         return "Could not parse structure"
-
 
 README_PROMPT = """You are a technical documentation expert. Generate a complete, professional README.md for this Python module.
 
@@ -81,9 +90,8 @@ def function(param: type) -> return_type:
 
 Return the complete updated Python file with docstrings added."""
 
-
 def generate_readme(code: str, filename: str) -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
+    llm = create_llm(temperature=0)
     structure = extract_structure(code)
     messages = [
         SystemMessage(content=README_PROMPT),
@@ -91,9 +99,8 @@ def generate_readme(code: str, filename: str) -> str:
     ]
     return llm.invoke(messages).content
 
-
 def add_docstrings(code: str, filename: str) -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
+    llm = create_llm(temperature=0)
     messages = [
         SystemMessage(content=DOCSTRING_PROMPT),
         HumanMessage(content=f"Add docstrings to this Python file ({filename}):\n\n```python\n{code}\n```"),
@@ -104,22 +111,18 @@ def add_docstrings(code: str, filename: str) -> str:
         result = result.split("```python")[1].split("```")[0].strip()
     return result
 
-
 SAMPLE_CODE = r'''
 import hashlib
 import re
 from datetime import datetime
 
-
 def validate_email(email: str) -> bool:
     pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
     return bool(re.match(pattern, email))
 
-
 def hash_password(password: str, salt: str = "") -> str:
     combined = f"{password}{salt}"
     return hashlib.sha256(combined.encode()).hexdigest()
-
 
 def parse_date(date_string: str) -> datetime:
     formats = ["%Y-%m-%d", "%d/%m/%Y", "%m-%d-%Y", "%Y%m%d"]
@@ -129,7 +132,6 @@ def parse_date(date_string: str) -> datetime:
         except ValueError:
             continue
     raise ValueError(f"Unable to parse date: {date_string}")
-
 
 class UserValidator:
     MIN_PASSWORD_LENGTH = 8
@@ -150,7 +152,6 @@ class UserValidator:
             return False, "Password must contain at least one digit"
         return True, ""
 '''
-
 
 def main():
     parser = argparse.ArgumentParser(description="Documentation Writer Agent")
@@ -189,7 +190,6 @@ def main():
         with open(output_file, "w") as f:
             f.write(documented_code)
         print(f"✅ Documented code saved to: {output_file}")
-
 
 if __name__ == "__main__":
     main()

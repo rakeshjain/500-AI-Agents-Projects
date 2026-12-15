@@ -1,5 +1,5 @@
 """
-GitHub Issue Triager using LangGraph.
+GitHub Issue Triager using LangChain.
 
 Analyzes a GitHub issue and produces: severity label, category,
 reproduction steps summary, and suggested assignee type.
@@ -13,12 +13,23 @@ import argparse
 import os
 import json
 import re
+import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
+
+# Add project root to path for shared config
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import create_llm, set_agent_dir
+
+# Load agent-specific .env (overrides root .env)
+set_agent_dir(Path(__file__).parent)
+load_dotenv()  # Also load any remaining env vars
 
 TRIAGE_PROMPT = """You are a GitHub issue triager. Analyze the issue and return a JSON object with:
 {
@@ -34,7 +45,6 @@ TRIAGE_PROMPT = """You are a GitHub issue triager. Analyze the issue and return 
 }
 Return only valid JSON, no markdown."""
 
-
 def parse_json_response(text: str) -> dict:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -45,9 +55,8 @@ def parse_json_response(text: str) -> dict:
         cleaned = match.group(0)
     return json.loads(cleaned)
 
-
 def triage_issue(title: str, body: str, labels: list[str] = None) -> dict:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = create_llm(temperature=0)
 
     issue_text = f"Title: {title}\n\nBody:\n{body}"
     if labels:
@@ -60,7 +69,6 @@ def triage_issue(title: str, body: str, labels: list[str] = None) -> dict:
 
     response = llm.invoke(messages)
     return parse_json_response(response.content)
-
 
 def fetch_github_issue(url: str) -> tuple[str, str, list]:
     """Fetch issue details from GitHub API."""
@@ -81,7 +89,6 @@ def fetch_github_issue(url: str) -> tuple[str, str, list]:
     r.raise_for_status()
     data = r.json()
     return data["title"], data.get("body", ""), [l["name"] for l in data.get("labels", [])]
-
 
 def main():
     parser = argparse.ArgumentParser(description="GitHub Issue Triager")
@@ -115,7 +122,6 @@ def main():
     print(f"❓ Needs more info: {'Yes' if result.get('needs_more_info') else 'No'}")
     print(f"🔍 Reproduction clear: {'Yes' if result.get('reproduction_clear') else 'No'}")
     print(f"\n💭 Notes: {result.get('triage_notes', 'N/A')}")
-
 
 if __name__ == "__main__":
     main()

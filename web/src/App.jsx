@@ -88,7 +88,7 @@ function Shell({ route, children }) {
           </span>
           <span>
             <strong>AI Agents Atlas</strong>
-            <small>500+ project map</small>
+            <small>AI agent project map</small>
           </span>
         </a>
 
@@ -155,7 +155,7 @@ function GraphHero() {
     <section className="hero-grid">
       <div className="hero-copy">
         <p className="eyebrow">Course front page plus project atlas</p>
-        <h1>500+ AI Agent Projects</h1>
+        <h1>AI Agent Projects & Use Cases</h1>
         <p>
           A premium React atlas for learning, browsing, running, and redirecting into the
           strongest AI agent examples in this repository.
