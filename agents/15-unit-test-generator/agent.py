@@ -7,16 +7,26 @@ covering happy paths, edge cases, and error conditions.
 Usage:
     python agent.py --file path/to/module.py
     python agent.py --code "def calculate_bmi(weight, height): return weight / height**2"
+    python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file module.py
 """
 
 import argparse
 import os
+from typing import Any
 
-from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from langchain_core.runnables import Runnable, RunnableLambda
 
-load_dotenv()
+from agent_core.adapters import LangChainAdapter
+from agent_core.base_agent import AgentInput, AgentOutput
+from agent_core.config import AgentConfig
+from agent_core.llm import get_llm
+from agent_core.cli import create_cli
+from agent_core.logging import get_logger
+from agent_core.validation import validate_agent_input
+
+
+logger = get_logger(__name__)
 
 TEST_PROMPT = """You are an expert Python test engineer. Generate a comprehensive pytest test suite for the provided code.
 
@@ -32,6 +42,7 @@ Requirements:
 9. Aim for 90%+ code coverage
 
 Output ONLY the complete test file content, ready to run with `pytest`."""
+
 
 SAMPLE_CODE = '''
 def calculate_discount(price: float, discount_percent: float) -> float:
@@ -75,54 +86,185 @@ class ShoppingCart:
 '''
 
 
-def generate_tests(code: str, filename: str = "module") -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
-    messages = [
-        SystemMessage(content=TEST_PROMPT),
-        HumanMessage(content=f"Generate tests for this Python code (from `{filename}`):\n\n```python\n{code}\n```"),
-    ]
-    response = llm.invoke(messages)
-    return response.content
+class UnitTestGeneratorAgent(LangChainAdapter):
+    """Unit Test Generator Agent using LangChain."""
+
+    name = "Unit Test Generator Agent"
+    description = "Analyzes Python code and generates comprehensive pytest test suites"
+    version = "1.0.0"
+    framework = "langchain"
+
+    def __init__(self, config: AgentConfig | None = None):
+        super().__init__(config)
+
+    def build_runnable(self) -> Runnable:
+        def generate_tests(inputs: dict[str, Any]) -> dict[str, Any]:
+            code = inputs["code"]
+            filename = inputs.get("filename", "module")
+
+            llm = get_llm(self.config, temperature=0)
+
+            messages = [
+                SystemMessage(content=TEST_PROMPT),
+                HumanMessage(content=f"Generate tests for this Python code (from `{filename}`):\n\n```python\n{code}\n```"),
+            ]
+            response = llm.invoke(messages)
+            return {"tests": response.content}
+
+        return RunnableLambda(generate_tests)
+
+    def map_input_to_runnable(self, input: AgentInput) -> dict[str, Any]:
+        code = input.query
+        filename = input.context.get("filename", "module")
+
+        # If it looks like a file path, read it
+        if code and (code.endswith(".py") or code.endswith(".pyw")):
+            if os.path.exists(code):
+                with open(code) as f:
+                    code = f.read()
+                filename = os.path.splitext(os.path.basename(code))[0]
+            else:
+                logger.warning(f"File not found: {code}, treating as direct code")
+
+        return {"code": code, "filename": filename}
+
+    def map_result_to_output(self, result: Any) -> AgentOutput:
+        tests = result.get("tests", "") if isinstance(result, dict) else str(result)
+
+        # Clean up markdown fences if present
+        if tests.startswith("```"):
+            lines = tests.split("\n")
+            tests = "\n".join(lines[1:-1] if lines[-1] == "```" else lines[1:])
+
+        return AgentOutput(
+            result=tests,
+            success=bool(tests),
+            metadata={"type": "test-generation"},
+        )
+
+    def validate_input(self, input: AgentInput) -> bool:
+        result = validate_agent_input(input)
+        return result.is_valid
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Unit Test Generator")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--file", help="Python file to generate tests for")
-    group.add_argument("--code", help="Inline code to generate tests for")
-    parser.add_argument("--output", help="Output file path (default: test_<name>.py)")
-    args = parser.parse_args()
+def create_unit_test_generator_cli():
+    """Create CLI with test generator specific options."""
+    import typer
+    from rich.console import Console
 
-    if args.file:
-        with open(args.file) as f:
-            code = f.read()
-        module_name = os.path.splitext(os.path.basename(args.file))[0]
-        print(f"\n🧪 Generating tests for: {args.file}")
-    elif args.code:
-        code = args.code
-        module_name = "module"
-        print(f"\n🧪 Generating tests for inline code")
-    else:
-        code = SAMPLE_CODE
-        module_name = "shopping"
-        print(f"\n🧪 Generating tests for sample code")
+    console = Console()
 
-    tests = generate_tests(code, module_name)
+    app = typer.Typer(
+        name="unit-test-generator-agent",
+        help="Unit Test Generator Agent - Analyzes Python code and generates comprehensive pytest test suites",
+        add_completion=False,
+        rich_markup_mode="rich",
+    )
 
-    # Clean up markdown fences if present
-    if tests.startswith("```"):
-        lines = tests.split("\n")
-        tests = "\n".join(lines[1:-1] if lines[-1] == "```" else lines[1:])
+    config = AgentConfig()
+    agent = UnitTestGeneratorAgent(config)
 
-    output_file = args.output or f"test_{module_name}.py"
-    with open(output_file, "w") as f:
-        f.write(tests)
+    @app.callback(invoke_without_command=True)
+    def main(
+        ctx: typer.Context,
+        file: str = typer.Option(None, "--file", "-f", help="Python file to generate tests for"),
+        code: str = typer.Option(None, "--code", "-c", help="Inline code to generate tests for"),
+        output: str = typer.Option(None, "--output", "-o", help="Output file path (default: test_<name>.py)"),
+        model: str = typer.Option(config.default_model, "--model", "-m", help="LLM model"),
+        temperature: float = typer.Option(config.temperature, "--temperature", "-t", help="Temperature"),
+        provider: str = typer.Option(config.provider.value, "--provider", "-p", help="LLM provider"),
+        verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
+        json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
+    ):
+        from agent_core.config import get_config, LLMProvider
 
-    print(f"\n✅ Tests saved to: {output_file}")
-    print(f"\nRun with: pytest {output_file} -v")
-    print("\n" + "=" * 60)
-    print(tests[:500] + "..." if len(tests) > 500 else tests)
+        cfg = get_config()
+        cfg.default_model = model
+        cfg.temperature = temperature
+        try:
+            cfg.provider = LLMProvider(provider.lower())
+        except ValueError:
+            console.print(f"[red]Invalid provider: {provider}[/red]")
+            raise typer.Exit(1)
+
+        if verbose:
+            cfg.log_level = "DEBUG"
+
+        from agent_core.logging import setup_logging
+        setup_logging(cfg.log_level)
+
+        # Create fresh agent with updated config
+        agent = UnitTestGeneratorAgent(config=cfg)
+
+        # Require either file or code
+        if not file and not code and ctx.invoked_subcommand is None:
+            console.print("[red]Either --file or --code is required[/red]")
+            console.print(ctx.get_help())
+            raise typer.Exit(1)
+
+        if file:
+            if not os.path.exists(file):
+                console.print(f"[red]File not found: {file}[/red]")
+                raise typer.Exit(1)
+            with open(file) as f:
+                code = f.read()
+            module_name = os.path.splitext(os.path.basename(file))[0]
+        else:
+            code = code
+            module_name = "module"
+
+        input = AgentInput(
+            query=code,
+            context={"filename": module_name},
+        )
+
+        console.print(f"[bold cyan]Generating tests for: {module_name}[/bold cyan]")
+        output = agent.execute(input)
+
+        if json_output:
+            import json
+            console.print(json.dumps(output.to_dict(), indent=2))
+        else:
+            if output.success:
+                # Clean up markdown fences
+                tests = output.result
+                if tests.startswith("```"):
+                    lines = tests.split("\n")
+                    tests = "\n".join(lines[1:-1] if lines[-1] == "```" else lines[1:])
+
+                # Determine output file
+                output_file = output or f"test_{module_name}.py"
+                with open(output_file, "w") as f:
+                    f.write(tests)
+
+                console.print(f"\n[bold green]Tests generated![/bold green]")
+                console.print(f"[dim]Saved to: {output_file}[/dim]")
+                console.print(f"[dim]Run with: pytest {output_file} -v[/dim]")
+                console.print("\n" + "=" * 60)
+                console.print(tests[:500] + "..." if len(tests) > 500 else tests)
+            else:
+                console.print(f"[red]Error:[/red] {output.error}")
+                raise typer.Exit(1)
+
+    @app.command("info")
+    def info():
+        """Show agent information."""
+        from rich.table import Table
+        table = Table(title=f"{agent.name} v{agent.version}")
+        table.add_column("Property", style="cyan")
+        table.add_column("Value", style="white")
+        table.add_row("Name", agent.name)
+        table.add_row("Description", agent.description)
+        table.add_row("Version", agent.version)
+        table.add_row("Framework", agent.framework)
+        table.add_row("Default Model", config.default_model)
+        console.print(table)
+
+    return app
+
+
+app = create_unit_test_generator_cli()
 
 
 if __name__ == "__main__":
-    main()
+    app()

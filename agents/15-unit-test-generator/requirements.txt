@@ -1,5 +1,4 @@
-langchain==0.3.0
-langchain-core==0.3.0
-langchain-openai==0.2.0
-python-dotenv==1.0.1
-pytest==8.3.0
+# Agent-specific dependencies (extends requirements-base.txt)
+# Install with: pip install -r ../../requirements-base.txt -r requirements.txt
+
+# No additional dependencies - uses langchain from base
