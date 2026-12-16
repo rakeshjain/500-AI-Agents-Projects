@@ -10,26 +10,21 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --title "Bug" --body "Details"
 """
 
-import argparse
 import json
 import os
 import re
+from typing import Annotated, TypedDict
+
 import requests
-from typing import Any, TypedDict
-from typing_extensions import Annotated
-
-from langgraph.graph import END, StateGraph
-from langgraph.graph.message import add_messages
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from agent_core.adapters import LangGraphAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain_core.messages import HumanMessage, SystemMessage
+from langgraph.graph import END, StateGraph
+from langgraph.graph.message import add_messages
 
 logger = get_logger(__name__)
 
@@ -221,7 +216,7 @@ def create_github_triager_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -257,7 +252,7 @@ def create_github_triager_cli():
             },
         )
 
-        console.print(f"[bold cyan]Triaging issue...[/bold cyan]")
+        console.print("[bold cyan]Triaging issue...[/bold cyan]")
         output = agent.execute(input)
 
         if json_output:
@@ -265,7 +260,7 @@ def create_github_triager_cli():
             console.print(json.dumps(output.to_dict(), indent=2))
         else:
             if output.success:
-                console.print(f"\n[bold green]TRIAGE REPORT[/bold green]")
+                console.print("\n[bold green]TRIAGE REPORT[/bold green]")
                 console.print("=" * 60)
                 console.print(output.result)
             else:

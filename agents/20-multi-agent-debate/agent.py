@@ -10,22 +10,16 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --topic "AI safety"
 """
 
-import argparse
-import json
-import os
-from typing import Any, List
-
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.runnables import Runnable, RunnableLambda
+from typing import Any
 
 from agent_core.adapters import LangChainAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable, RunnableLambda
 
 logger = get_logger(__name__)
 
@@ -45,7 +39,7 @@ class DebateAgent:
         self.name = name
         self.position = position
         self.expertise = expertise
-        self.arguments: List[str] = []
+        self.arguments: list[str] = []
 
     def make_argument(self, topic: str, round_num: int, opponent_last_arg: str = "") -> str:
         system_msg = DEBATE_PROMPT.format(
@@ -132,7 +126,6 @@ class MultiAgentDebateAgent(LangChainAdapter):
             logger.info(f"Starting debate: {topic} ({rounds} rounds)")
 
             last_con_arg = ""
-            last_pro_arg = ""
 
             for round_num in range(1, rounds + 1):
                 logger.info(f"Round {round_num}")
@@ -145,7 +138,6 @@ class MultiAgentDebateAgent(LangChainAdapter):
                 con_arg = self._con_agent.make_argument(topic, round_num, pro_arg)
                 logger.debug(f"Con ({self._con_agent.name}): {con_arg[:100]}...")
 
-                last_pro_arg = pro_arg
                 last_con_arg = con_arg
 
             # Judge evaluation
@@ -242,7 +234,7 @@ def create_multi_agent_debate_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -280,7 +272,7 @@ def create_multi_agent_debate_cli():
             console.print(json.dumps(output.to_dict(), indent=2))
         else:
             if output.success:
-                console.print(f"\n[bold green]DEBATE COMPLETE[/bold green]")
+                console.print("\n[bold green]DEBATE COMPLETE[/bold green]")
                 console.print("=" * 60)
                 console.print(output.result)
             else:

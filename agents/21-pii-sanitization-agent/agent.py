@@ -18,19 +18,16 @@ Uses the free trial (50 sanitizations) when no API key / tx_hash is set.
 """
 
 import argparse
-import os
 import json
-import requests
+import os
 from typing import Any
 
+import requests
 from agent_core.adapters import LangChainAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
-from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
 
 logger = get_logger(__name__)
 
@@ -164,7 +161,7 @@ def create_pii_sanitization_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -182,11 +179,11 @@ def create_pii_sanitization_cli():
         setup_logging(cfg.log_level)
 
         # Create fresh agent with updated config
-        agent = PIISanitizationAgent(config=cfg)
+        PIISanitizationAgent(config=cfg)
 
         # Get input text
         if args.file:
-            with open(args.file, "r", encoding="utf-8") as f:
+            with open(args.file, encoding="utf-8") as f:
                 text = f.read()
         elif args.text:
             text = args.text
@@ -211,7 +208,7 @@ def create_pii_sanitization_cli():
             risk = result.get("risk_category", "UNKNOWN")
             sanitized = result.get("sanitized_content", "N/A")
 
-            console.print(f"\nRESULT:")
+            console.print("\nRESULT:")
             console.print(f"  Status: {status}")
             console.print(f"  Risk: {risk}")
             console.print(f"  Sanitized: {sanitized}")
@@ -258,7 +255,6 @@ def create_pii_sanitization_cli():
 # For backward compatibility with argparse
 def _argparse_main():
     """Legacy argparse entry point."""
-    import sys
     parser = argparse.ArgumentParser(description="PII Sanitization Agent (TrustBoost client)")
     parser.add_argument("--text", help="text to sanitize")
     parser.add_argument("--file", help="path to a text file to sanitize")
@@ -267,25 +263,20 @@ def _argparse_main():
     args = parser.parse_args()
 
     if args.file:
-        with open(args.file, "r", encoding="utf-8") as f:
+        with open(args.file, encoding="utf-8") as f:
             text = f.read()
     elif args.text:
         text = args.text
     else:
         text = DEMO_TEXT
-        print("No --text/--file provided. Running built-in demo.\n")
 
-    print("INPUT :", text[:120] + ("..." if len(text) > 120 else ""))
-    result = sanitize(text, context=args.context, tx_hash=args.tx_hash)
-    print("\nRESULT :")
-    print(json.dumps(result, indent=2, ensure_ascii=False)[:800])
+    sanitize(text, context=args.context, tx_hash=args.tx_hash)
 
 
 if __name__ == "__main__":
     import sys
     if "--" in sys.argv[1:2] or len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
         # Use typer CLI
-        import typer
         app = create_pii_sanitization_cli()
         app()
     else:

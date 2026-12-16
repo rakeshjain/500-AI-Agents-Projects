@@ -7,7 +7,7 @@ Uses MockLLM to test agent logic without calling real APIs.
 import pytest
 from agent_core.base_agent import AgentInput
 from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_agent_output, assert_valid_agent_output
+from agent_core.tests.test_helpers import assert_valid_agent_output
 
 
 class TestWebResearchAgent:
@@ -159,7 +159,7 @@ class TestWebResearchAgentCLI:
         from agents.web_research_agent import app
 
         assert app is not None
-        assert hasattr(app, "__call__")
+        assert callable(app)
 
 
 class TestAgentInputOutput:
@@ -183,8 +183,8 @@ class TestAgentInputOutput:
 
     def test_agent_output_to_dict(self):
         """Test AgentOutput serialization."""
+
         from agent_core.base_agent import AgentOutput
-        from datetime import datetime
 
         output = AgentOutput(
             result="Test result",

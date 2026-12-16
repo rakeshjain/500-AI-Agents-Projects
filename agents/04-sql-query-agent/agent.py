@@ -11,25 +11,21 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --db data.sqlite --question "Total sales by category"
 """
 
-import argparse
-import os
 import sqlite3
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
-
-from langchain_community.utilities import SQLDatabase
-from langchain.agents import create_sql_agent, AgentExecutor
-from langchain.agents.agent_toolkits import SQLDatabaseToolkit
-from langchain.agents.agent_types import AgentType
 
 from agent_core.adapters import LangChainAgentAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain.agents import AgentExecutor, create_sql_agent
+from langchain.agents.agent_toolkits import SQLDatabaseToolkit
+from langchain.agents.agent_types import AgentType
+from langchain_community.utilities import SQLDatabase
 
 logger = get_logger(__name__)
 
@@ -84,9 +80,9 @@ def create_demo_database(db_path: str):
 
 
 def sqlite_uri(db_path: str, read_only: bool = True) -> str:
-    abs_path = os.path.abspath(db_path)
+    abs_path = Path(db_path).resolve()
     if read_only:
-        return f"sqlite:///file:{quote(abs_path)}?mode=ro&uri=true"
+        return f"sqlite:///file:{quote(str(abs_path))}?mode=ro&uri=true"
     return f"sqlite:///{abs_path}"
 
 
@@ -110,7 +106,7 @@ class SQLQueryAgent(LangChainAgentAdapter):
             return self._agent_executor
 
         # Ensure demo database exists
-        if self._db_path == "demo.sqlite" and not os.path.exists("demo.sqlite"):
+        if self._db_path == "demo.sqlite" and not Path("demo.sqlite").exists():
             logger.info("Creating demo e-commerce database...")
             create_demo_database("demo.sqlite")
 
@@ -179,16 +175,16 @@ def create_sql_query_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -215,7 +211,7 @@ def create_sql_query_cli():
                     raise typer.Exit(1)
         else:
             # Interactive mode
-            console.print(f"\n[bold cyan]SQL Agent ready.[/bold cyan] Ask questions in natural language. Type 'quit' to exit.\n")
+            console.print("\n[bold cyan]SQL Agent ready.[/bold cyan] Ask questions in natural language. Type 'quit' to exit.\n")
             console.print(f"[dim]Connected to: {db} ({'read-write' if not allow_write else 'read-only'})[/dim]")
 
             # Show tables

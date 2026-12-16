@@ -4,12 +4,12 @@ Unit tests for Recipe Recommendation Agent.
 Uses MockLLM to test agent logic without calling real APIs.
 """
 
-import pytest
 import json
-from unittest.mock import MagicMock, patch
+
+import pytest
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_agent_output, assert_valid_agent_output
+from agent_core.tests.test_helpers import assert_valid_agent_output
 
 
 class TestRecipeAgent:
@@ -20,7 +20,7 @@ class TestRecipeAgent:
         """Create agent with mocked LLM."""
         import sys
         sys.path.insert(0, "../../shared/src")
-        from agents.recipe_agent import RecipeAgent, parse_json_response
+        from agents.recipe_agent import RecipeAgent
 
         agent = RecipeAgent()
         mock_llm = MockLLM(responses=[
@@ -195,7 +195,6 @@ class TestAgentInputOutput:
 
     def test_agent_output_to_dict(self):
         """Test AgentOutput serialization."""
-        from agent_core.base_agent import AgentOutput
 
         output = AgentOutput(
             result="Recipe generated",

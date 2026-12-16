@@ -10,21 +10,17 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file main.py
 """
 
-import argparse
 from pathlib import Path
 from typing import Any
-
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.runnables import Runnable
 
 from agent_core.adapters import LangChainAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable
 
 logger = get_logger(__name__)
 
@@ -133,16 +129,16 @@ def create_code_review_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"

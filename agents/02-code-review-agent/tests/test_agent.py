@@ -4,11 +4,11 @@ Unit tests for Code Review Agent.
 Uses MockLLM to test agent logic without calling real APIs.
 """
 
+
 import pytest
-from pathlib import Path
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_agent_output, assert_valid_agent_output
+from agent_core.tests.test_helpers import assert_valid_agent_output
 
 
 class TestCodeReviewAgent:
@@ -43,7 +43,7 @@ class TestCodeReviewAgent:
         ])
         # Patch the runnable's LLM
         original_build = agent.build_runnable
-        runnable = original_build()
+        original_build()
         # The runnable uses get_llm internally, so we patch that
         agent.get_llm = lambda **kwargs: mock_llm
         return agent
@@ -174,7 +174,6 @@ class TestAgentInputOutput:
 
     def test_agent_output_to_dict(self):
         """Test AgentOutput serialization."""
-        from agent_core.base_agent import AgentOutput
 
         output = AgentOutput(
             result="Test review",

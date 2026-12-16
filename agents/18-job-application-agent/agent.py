@@ -11,19 +11,15 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --job-desc "..." --candidate "..."
 """
 
-import argparse
 from typing import Any
-
-from crewai import Agent as CrewAIAgent, Crew, Process, Task as CrewAITask
 
 from agent_core.adapters import CrewAIAdapter, create_agent, create_task
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from crewai import Crew, Process
 
 logger = get_logger(__name__)
 
@@ -171,7 +167,7 @@ def create_job_application_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -196,7 +192,7 @@ def create_job_application_cli():
             context={"candidate": candidate},
         )
 
-        console.print(f"[bold cyan]Preparing job application materials...[/bold cyan]")
+        console.print("[bold cyan]Preparing job application materials...[/bold cyan]")
         output = agent.execute(input)
 
         if json_output:
@@ -204,7 +200,7 @@ def create_job_application_cli():
             console.print(json.dumps(output.to_dict(), indent=2))
         else:
             if output.success:
-                console.print(f"\n[bold green]JOB APPLICATION PACKAGE[/bold green]")
+                console.print("\n[bold green]JOB APPLICATION PACKAGE[/bold green]")
                 console.print("=" * 60)
                 console.print(output.result)
             else:

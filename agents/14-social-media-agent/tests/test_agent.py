@@ -4,12 +4,11 @@ Unit tests for Social Media Content Agent.
 Uses MockLLM to test agent logic without calling real APIs.
 """
 
+
 import pytest
-import json
-from unittest.mock import MagicMock, patch
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_agent_output, assert_valid_agent_output
+from agent_core.tests.test_helpers import assert_valid_agent_output
 
 
 class TestSocialMediaAgent:
@@ -20,7 +19,7 @@ class TestSocialMediaAgent:
         """Create agent with mocked LLM."""
         import sys
         sys.path.insert(0, "../../shared/src")
-        from agents.social_media_agent import SocialMediaAgent, SUPPORTED_PLATFORMS
+        from agents.social_media_agent import SocialMediaAgent
 
         agent = SocialMediaAgent()
         mock_llm = MockLLM(responses=[
@@ -173,7 +172,6 @@ class TestAgentInputOutput:
 
     def test_agent_output_to_dict(self):
         """Test AgentOutput serialization."""
-        from agent_core.base_agent import AgentOutput
 
         output = AgentOutput(
             result="Social media content",

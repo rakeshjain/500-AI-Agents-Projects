@@ -4,11 +4,11 @@ Unit tests for Email Drafting Agent.
 Uses MockLLM to test agent logic without calling real APIs.
 """
 
+
 import pytest
-from unittest.mock import MagicMock, patch
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_agent_output, assert_valid_agent_output
+from agent_core.tests.test_helpers import assert_valid_agent_output
 
 
 class TestEmailDraftingAgent:
@@ -143,7 +143,6 @@ class TestAgentInputOutput:
 
     def test_agent_output_to_dict(self):
         """Test AgentOutput serialization."""
-        from agent_core.base_agent import AgentOutput
 
         output = AgentOutput(
             result="Subject: Test\n\nBody",

@@ -10,26 +10,21 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022
 """
 
-import argparse
-import os
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
-
-from langchain_community.vectorstores import FAISS
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langgraph.graph import END, StateGraph
-from langgraph.graph.message import add_messages
 
 from agent_core.adapters import LangGraphAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain_community.vectorstores import FAISS
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_openai import OpenAIEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langgraph.graph import END, StateGraph
+from langgraph.graph.message import add_messages
 
 logger = get_logger(__name__)
 
@@ -210,7 +205,7 @@ def create_customer_support_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -230,10 +225,9 @@ def create_customer_support_cli():
         # Create fresh agent with updated config
         agent = CustomerSupportAgent(config=cfg, kb_dir=kb_dir)
 
-        console.print(f"\n[bold cyan]Customer Support Agent (CloudSync Pro)[/bold cyan]")
+        console.print("\n[bold cyan]Customer Support Agent (CloudSync Pro)[/bold cyan]")
         console.print("Type 'quit' to exit\n")
 
-        state = {"messages": [], "user_input": "", "retrieved_context": "", "response": "", "escalate": False}
 
         while True:
             try:

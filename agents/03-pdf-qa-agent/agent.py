@@ -10,23 +10,19 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --pdf doc.pdf --question "Summarize"
 """
 
-import argparse
 from pathlib import Path
 from typing import Any
-
-from llama_index.core import SimpleDirectoryReader, VectorStoreIndex, Settings
-from llama_index.core.memory import ChatMemoryBuffer
-from llama_index.core.query_engine import BaseQueryEngine
-from llama_index.core.chat_engine import BaseChatEngine
 
 from agent_core.adapters import LlamaIndexAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from llama_index.core import Settings, SimpleDirectoryReader, VectorStoreIndex
+from llama_index.core.chat_engine import BaseChatEngine
+from llama_index.core.memory import ChatMemoryBuffer
+from llama_index.core.query_engine import BaseQueryEngine
 
 logger = get_logger(__name__)
 
@@ -131,16 +127,16 @@ def create_pdf_qa_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -175,7 +171,7 @@ def create_pdf_qa_cli():
                     raise typer.Exit(1)
         else:
             # Interactive mode
-            console.print(f"\n[bold cyan]PDF Q&A Agent ready.[/bold cyan] Type 'quit' to exit.\n")
+            console.print("\n[bold cyan]PDF Q&A Agent ready.[/bold cyan] Type 'quit' to exit.\n")
             console.print(f"[dim]Indexed: {pdf_path.name}[/dim]\n")
 
             while True:

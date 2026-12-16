@@ -10,21 +10,17 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file module.py
 """
 
-import argparse
 import os
 from typing import Any
-
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.runnables import Runnable, RunnableLambda
 
 from agent_core.adapters import LangChainAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable, RunnableLambda
 
 logger = get_logger(__name__)
 
@@ -176,7 +172,7 @@ def create_unit_test_generator_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -237,7 +233,7 @@ def create_unit_test_generator_cli():
                 with open(output_file, "w") as f:
                     f.write(tests)
 
-                console.print(f"\n[bold green]Tests generated![/bold green]")
+                console.print("\n[bold green]Tests generated![/bold green]")
                 console.print(f"[dim]Saved to: {output_file}[/dim]")
                 console.print(f"[dim]Run with: pytest {output_file} -v[/dim]")
                 console.print("\n" + "=" * 60)

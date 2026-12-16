@@ -10,22 +10,18 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file data.csv --question "Top products"
 """
 
-import argparse
 import os
-import pandas as pd
 from typing import Any
 
-from langchain_experimental.agents import create_pandas_dataframe_agent
-from langchain.agents import AgentExecutor
-
+import pandas as pd
 from agent_core.adapters import LangChainAgentAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from langchain.agents import AgentExecutor
+from langchain_experimental.agents import create_pandas_dataframe_agent
 
 logger = get_logger(__name__)
 
@@ -41,7 +37,7 @@ def create_sample_data(path: str):
     regions = ["North", "South", "East", "West"]
     start = date(2024, 1, 1)
 
-    for i in range(200):
+    for _i in range(200):
         d = start + timedelta(days=random.randint(0, 364))
         rows.append({
             "date": d.isoformat(),
@@ -155,7 +151,7 @@ def create_data_analysis_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -191,7 +187,7 @@ def create_data_analysis_cli():
                     raise typer.Exit(1)
         else:
             # Interactive mode
-            console.print(f"\n[bold cyan]Data Analysis Agent ready.[/bold cyan] Ask questions about your data. Type 'quit' to exit.\n")
+            console.print("\n[bold cyan]Data Analysis Agent ready.[/bold cyan] Ask questions about your data. Type 'quit' to exit.\n")
             console.print(f"[dim]Loaded: {file}[/dim]")
 
             # Show example questions

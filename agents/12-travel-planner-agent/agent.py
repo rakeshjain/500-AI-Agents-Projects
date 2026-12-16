@@ -11,19 +11,15 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --destination "Paris, France" --days 7
 """
 
-import argparse
 from typing import Any
-
-from crewai import Agent as CrewAIAgent, Crew, Process, Task as CrewAITask
 
 from agent_core.adapters import CrewAIAdapter, create_agent, create_task
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
 from agent_core.llm import get_llm
-from agent_core.cli import create_cli
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
-
+from crewai import Crew, Process
 
 logger = get_logger(__name__)
 
@@ -45,7 +41,7 @@ class TravelPlannerAgent(CrewAIAdapter):
         # Destination Researcher
         researcher = create_agent(
             role="Destination Researcher",
-            goal=f"Research {{destination}} and provide key travel insights",
+            goal="Research {destination} and provide key travel insights",
             backstory="Expert travel journalist who has visited 100+ countries. Knows the best hidden gems and practical tips.",
             llm=llm,
             verbose=self.config.crewai_verbose,
@@ -54,7 +50,7 @@ class TravelPlannerAgent(CrewAIAdapter):
         # Activity Planner
         planner = create_agent(
             role="Travel Itinerary Planner",
-            goal=f"Create a detailed {{days}}-day itinerary for {{destination}}",
+            goal="Create a detailed {days}-day itinerary for {destination}",
             backstory="Luxury travel consultant with 15 years of experience crafting personalized itineraries.",
             llm=llm,
             verbose=self.config.crewai_verbose,
@@ -63,7 +59,7 @@ class TravelPlannerAgent(CrewAIAdapter):
         # Budget Analyst
         budget_analyst = create_agent(
             role="Travel Budget Analyst",
-            goal=f"Estimate realistic costs for the trip within ${{budget}} budget",
+            goal="Estimate realistic costs for the trip within ${budget} budget",
             backstory="Financial travel advisor who helps travelers maximize experiences within budget.",
             llm=llm,
             verbose=self.config.crewai_verbose,
@@ -160,7 +156,7 @@ def create_travel_planner_cli():
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
         json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
     ):
-        from agent_core.config import get_config, LLMProvider
+        from agent_core.config import LLMProvider, get_config
 
         cfg = get_config()
         cfg.default_model = model
@@ -193,7 +189,7 @@ def create_travel_planner_cli():
             console.print(json.dumps(output.to_dict(), indent=2))
         else:
             if output.success:
-                console.print(f"\n[bold green]TRAVEL ITINERARY[/bold green]")
+                console.print("\n[bold green]TRAVEL ITINERARY[/bold green]")
                 console.print("=" * 60)
                 console.print(output.result)
             else:
