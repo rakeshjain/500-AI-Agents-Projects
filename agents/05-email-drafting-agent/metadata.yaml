@@ -1,0 +1,11 @@
+title: email-drafting-agent
+description: A two-agent crew that drafts professional emails with context analysis and tone control
+author: ashishpatel26
+language: python
+framework: crewai
+tags: [email, drafting, crewai, multi-agent, multi-provider]
+industry: communication
+difficulty: beginner
+llm: multi-provider (openai, anthropic, google, ollama)
+entrypoint: agent.py
+requirements: requirements.txt

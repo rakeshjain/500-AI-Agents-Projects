@@ -1,0 +1,214 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.10"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install ruff
+      - name: Run ruff
+        run: ruff check agents/ shared/ crewai_mcp_course/
+
+  type-check:
+    name: Type Check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install mypy
+          pip install -r requirements-base.txt
+          pip install -e ./shared
+      - name: Run mypy
+        run: mypy agents/ shared/ crewai_mcp_course/
+
+  security:
+    name: Security Scan (bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install bandit
+      - name: Run bandit
+        run: bandit -r agents/ shared/ crewai_mcp_course/
+
+  dependency-audit:
+    name: Dependency Audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pip-audit
+          pip install -r requirements-base.txt
+      - name: Audit base dependencies
+        run: pip-audit -r requirements-base.txt
+      - name: Audit agent dependencies
+        run: |
+          for dir in agents/*/; do
+            if [ -f "$dir/requirements.txt" ]; then
+              echo "Auditing $dir..."
+              pip-audit -r "$dir/requirements.txt" || true
+            fi
+          done
+
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        agent: [
+          "01-web-research-agent",
+          "02-code-review-agent",
+        ]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pytest pytest-mock
+          pip install -r requirements-base.txt
+          pip install -e ./shared
+          if [ -f "agents/${{ matrix.agent }}/requirements.txt" ]; then
+            pip install -r "agents/${{ matrix.agent }}/requirements.txt"
+          fi
+      - name: Run tests
+        run: |
+          cd "agents/${{ matrix.agent }}"
+          python -m pytest tests/ -v --tb=short
+
+  smoke:
+    name: Smoke Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        agent: [
+          "01-web-research-agent",
+          "02-code-review-agent",
+          "03-pdf-qa-agent",
+          "04-sql-query-agent",
+          "05-email-drafting-agent",
+          "06-news-summarizer-agent",
+          "07-github-issue-triager",
+          "08-data-analysis-agent",
+          "09-resume-parser-agent",
+          "10-meeting-notes-agent",
+          "11-stock-research-agent",
+          "12-travel-planner-agent",
+          "13-customer-support-agent",
+          "14-social-media-agent",
+          "15-unit-test-generator",
+          "16-documentation-writer",
+          "17-recipe-agent",
+          "18-job-application-agent",
+          "19-competitive-analysis-agent",
+          "20-multi-agent-debate",
+          "21-pii-sanitization-agent",
+        ]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements-base.txt
+          pip install -e ./shared
+          if [ -f "agents/${{ matrix.agent }}/requirements.txt" ]; then
+            pip install -r "agents/${{ matrix.agent }}/requirements.txt"
+          fi
+      - name: Smoke test CLI
+        run: |
+          cd "agents/${{ matrix.agent }}"
+          python agent.py --help
+      - name: Smoke test agent (with mock)
+        run: |
+          cd "agents/${{ matrix.agent }}"
+          python -c "
+import sys
+sys.path.insert(0, '../../shared/src')
+from agents.code_review_agent import CodeReviewAgent
+from agent_core.base_agent import AgentInput
+agent = CodeReviewAgent()
+# Quick validation test
+input = AgentInput(query='test')
+result = agent.validate_input(input)
+assert result is True
+print('✓ Validation works')
+"
+
+  generate-readme:
+    name: Generate Agents README
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Generate README
+        run: |
+          pip install pyyaml
+          python scripts/generate_agents_readme.py
+      - name: Check for changes
+        run: |
+          if ! git diff --quiet agents/README.md; then
+            echo "agents/README.md is out of date. Please run 'make generate-readme' locally and commit."
+            git diff agents/README.md
+            exit 1
+          fi
+
+  format:
+    name: Format Check (ruff format)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install ruff
+      - name: Check formatting
+        run: ruff format --check agents/ shared/ crewai_mcp_course/

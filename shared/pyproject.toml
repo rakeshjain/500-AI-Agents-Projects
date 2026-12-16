@@ -1,0 +1,64 @@
+[project]
+name = "agent-core"
+version = "1.0.0"
+description = "Shared core library for 500-AI-Agents-Projects"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "500-AI-Agents-Projects Contributors"}
+]
+dependencies = [
+    "langchain-core>=0.3.0,<0.4",
+    "langchain-openai>=0.2.0,<0.3",
+    "langgraph>=0.2.0,<0.3",
+    "crewai>=0.80.0,<0.81",
+    "llama-index>=0.11.0,<0.12",
+    "python-dotenv>=1.0.0,<2.0",
+    "pydantic>=2.0,<3.0",
+    "pydantic-settings>=2.0,<3.0",
+    "rich>=13.0,<14.0",
+    "typer>=0.9,<1.0",
+    "opentelemetry-api>=1.20,<2.0",
+    "opentelemetry-sdk>=1.20,<2.0",
+    "opentelemetry-exporter-otlp>=1.20,<2.0",
+]
+
+[project.optional-dependencies]
+anthropic = ["langchain-anthropic>=0.2.0,<0.3"]
+google = ["langchain-google-genai>=1.0.0,<2.0"]
+ollama = ["langchain-ollama>=0.1.0,<0.2"]
+dev = [
+    "pytest>=8.0,<9.0",
+    "pytest-mock>=3.12,<4.0",
+    "pytest-asyncio>=0.23,<1.0",
+    "ruff>=0.5,<1.0",
+    "mypy>=1.10,<2.0",
+    "bandit>=1.7,<2.0",
+    "pip-audit>=2.7,<3.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["agent_core*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+select = ["E", "F", "I", "W", "UP", "B", "C4", "PTH", "T20"]
+ignore = ["E501", "B008"]
+src = ["src"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+check_untyped_defs = true
+strict_optional = true
+no_implicit_optional = true
+ignore_missing_imports = true
