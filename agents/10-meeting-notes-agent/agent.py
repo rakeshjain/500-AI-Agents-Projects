@@ -7,6 +7,7 @@ summary, action items, decisions, and follow-ups.
 Usage:
     python agent.py --transcript meeting.txt
     python agent.py --text "John: Let's ship v2 next Friday..."
+    python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --transcript meeting.txt
 """
 
 import argparse
@@ -14,12 +15,21 @@ import json
 import os
 import re
 from datetime import date, datetime
+from typing import Any
 
-from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from langchain_core.runnables import Runnable, RunnableLambda
 
-load_dotenv()
+from agent_core.adapters import LangChainAdapter
+from agent_core.base_agent import AgentInput, AgentOutput
+from agent_core.config import AgentConfig
+from agent_core.llm import get_llm
+from agent_core.cli import create_cli
+from agent_core.logging import get_logger
+from agent_core.validation import validate_agent_input
+
+
+logger = get_logger(__name__)
 
 NOTES_PROMPT = """You are a professional meeting note-taker. Convert the meeting transcript into structured notes as JSON:
 {
@@ -76,16 +86,6 @@ def parse_json_response(text: str) -> dict:
     return json.loads(cleaned)
 
 
-def generate_meeting_notes(transcript: str) -> dict:
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
-    messages = [
-        SystemMessage(content=NOTES_PROMPT),
-        HumanMessage(content=f"Meeting transcript:\n\n{transcript}"),
-    ]
-    response = llm.invoke(messages)
-    return parse_json_response(response.content)
-
-
 def format_notes(notes: dict) -> str:
     lines = [
         f"# {notes.get('meeting_title', 'Meeting Notes')}",
@@ -96,57 +96,185 @@ def format_notes(notes: dict) -> str:
         notes.get("summary", ""),
         "",
         "## Key Decisions",
-        *[f"- {d}" for d in notes.get("key_decisions", [])],
-        "",
-        "## Action Items",
     ]
+    lines.extend([f"- {d}" for d in notes.get("key_decisions", [])])
+
+    lines.extend(["", "## Action Items"])
     for item in notes.get("action_items", []):
         lines.append(f"- [ ] **{item.get('task', 'Task')}** — Owner: {item.get('owner', 'TBD')} | Due: {item.get('due', 'TBD')}")
 
     if notes.get("blockers"):
-        lines += ["", "## Blockers", *[f"- {b}" for b in notes["blockers"]]]
+        lines.extend(["", "## Blockers"])
+        lines.extend([f"- {b}" for b in notes["blockers"]])
 
     if notes.get("next_meeting") and notes["next_meeting"] != "TBD":
-        lines += ["", f"**Next Meeting:** {notes['next_meeting']}"]
+        lines.extend(["", f"**Next Meeting:** {notes['next_meeting']}"])
 
     return "\n".join(lines)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Meeting Notes Agent")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--transcript", help="Path to transcript text file")
-    group.add_argument("--text", help="Transcript text directly")
-    parser.add_argument("--output", default="meeting_notes.md", help="Markdown output path")
-    args = parser.parse_args()
+class MeetingNotesAgent(LangChainAdapter):
+    """Meeting Notes Agent using LangChain."""
 
-    if args.transcript:
-        with open(args.transcript) as f:
-            transcript = f.read()
-        print(f"\n📝 Processing: {args.transcript}\n")
-    elif args.text:
-        transcript = args.text
-        print("\n📝 Processing transcript...\n")
-    else:
-        print("\n📝 Using sample meeting transcript\n")
-        transcript = SAMPLE_TRANSCRIPT
+    name = "Meeting Notes Agent"
+    description = "Converts meeting transcript text into structured meeting notes with summary, action items, decisions"
+    version = "1.0.0"
+    framework = "langchain"
 
-    notes = generate_meeting_notes(transcript)
-    formatted = format_notes(notes)
+    def __init__(self, config: AgentConfig | None = None):
+        super().__init__(config)
 
-    print("=" * 60)
-    print(formatted)
-    print("=" * 60)
+    def build_runnable(self) -> Runnable:
+        def generate_notes(inputs: dict[str, Any]) -> dict[str, Any]:
+            transcript = inputs["transcript"]
 
-    # Save to file
-    output_file = args.output
-    if os.path.exists(output_file) and args.output == "meeting_notes.md":
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_file = f"meeting_notes_{stamp}.md"
-    with open(output_file, "w") as f:
-        f.write(formatted)
-    print(f"\n✅ Saved to: {output_file}")
+            llm = get_llm(self.config, temperature=0)
+
+            messages = [
+                SystemMessage(content=NOTES_PROMPT),
+                HumanMessage(content=f"Meeting transcript:\n\n{transcript}"),
+            ]
+            response = llm.invoke(messages)
+            return parse_json_response(response.content)
+
+        return RunnableLambda(generate_notes)
+
+    def map_input_to_runnable(self, input: AgentInput) -> dict[str, Any]:
+        transcript = input.query
+
+        # If it looks like a file path, read it
+        if transcript and (transcript.endswith(".txt") or transcript.endswith(".md")):
+            if os.path.exists(transcript):
+                with open(transcript) as f:
+                    transcript = f.read()
+            else:
+                logger.warning(f"File not found: {transcript}, treating as direct text")
+
+        return {"transcript": transcript}
+
+    def map_result_to_output(self, result: Any) -> AgentOutput:
+        notes = result if isinstance(result, dict) else {}
+
+        # Format output as markdown
+        formatted = format_notes(notes)
+
+        return AgentOutput(
+            result=formatted,
+            success=bool(formatted),
+            metadata={
+                "meeting_title": notes.get("meeting_title"),
+                "participants": notes.get("participants", []),
+                "action_items_count": len(notes.get("action_items", [])),
+            },
+        )
+
+    def validate_input(self, input: AgentInput) -> bool:
+        result = validate_agent_input(input)
+        return result.is_valid
+
+
+def create_meeting_notes_cli():
+    """Create CLI with meeting notes specific options."""
+    import typer
+    from rich.console import Console
+
+    console = Console()
+
+    app = typer.Typer(
+        name="meeting-notes-agent",
+        help="Meeting Notes Agent - Converts meeting transcript into structured notes",
+        add_completion=False,
+        rich_markup_mode="rich",
+    )
+
+    config = AgentConfig()
+    agent = MeetingNotesAgent(config)
+
+    @app.callback(invoke_without_command=True)
+    def main(
+        ctx: typer.Context,
+        transcript: str = typer.Option(None, "--transcript", help="Path to transcript text file"),
+        text: str = typer.Option(None, "--text", help="Transcript text directly"),
+        output: str = typer.Option("meeting_notes.md", "--output", "-o", help="Markdown output path"),
+        model: str = typer.Option(config.default_model, "--model", "-m", help="LLM model"),
+        temperature: float = typer.Option(config.temperature, "--temperature", "-t", help="Temperature"),
+        provider: str = typer.Option(config.provider.value, "--provider", "-p", help="LLM provider"),
+        verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
+        json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
+    ):
+        from agent_core.config import get_config, LLMProvider
+
+        cfg = get_config()
+        cfg.default_model = model
+        cfg.temperature = temperature
+        try:
+            cfg.provider = LLMProvider(provider.lower())
+        except ValueError:
+            console.print(f"[red]Invalid provider: {provider}[/red]")
+            raise typer.Exit(1)
+
+        if verbose:
+            cfg.log_level = "DEBUG"
+
+        from agent_core.logging import setup_logging
+        setup_logging(cfg.log_level)
+
+        # Create fresh agent with updated config
+        agent = MeetingNotesAgent(config=cfg)
+
+        # Use sample transcript if none provided
+        if not transcript and not text:
+            console.print("[dim]Using sample meeting transcript[/dim]")
+            transcript = SAMPLE_TRANSCRIPT
+        elif text:
+            transcript = text
+
+        input = AgentInput(query=transcript)
+
+        console.print(f"[bold cyan]Processing meeting transcript...[/bold cyan]")
+        output = agent.execute(input)
+
+        if json_output:
+            import json
+            console.print(json.dumps(output.to_dict(), indent=2))
+        else:
+            if output.success:
+                console.print(f"\n[bold green]MEETING NOTES[/bold green]")
+                console.print("=" * 60)
+                console.print(output.result)
+                console.print("=" * 60)
+
+                # Save to file
+                if output:
+                    if os.path.exists(output) and output == "meeting_notes.md":
+                        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                        output = f"meeting_notes_{stamp}.md"
+                    with open(output, "w") as f:
+                        f.write(output.result)
+                    console.print(f"\n[dim]Saved to: {output}[/dim]")
+            else:
+                console.print(f"[red]Error:[/red] {output.error}")
+                raise typer.Exit(1)
+
+    @app.command("info")
+    def info():
+        """Show agent information."""
+        from rich.table import Table
+        table = Table(title=f"{agent.name} v{agent.version}")
+        table.add_column("Property", style="cyan")
+        table.add_column("Value", style="white")
+        table.add_row("Name", agent.name)
+        table.add_row("Description", agent.description)
+        table.add_row("Version", agent.version)
+        table.add_row("Framework", agent.framework)
+        table.add_row("Default Model", config.default_model)
+        console.print(table)
+
+    return app
+
+
+app = create_meeting_notes_cli()
 
 
 if __name__ == "__main__":
-    main()
+    app()
