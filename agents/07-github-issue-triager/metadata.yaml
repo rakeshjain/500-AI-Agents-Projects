@@ -1,11 +1,11 @@
 title: github-issue-triager
-description: Automatically triages GitHub issues with severity, category, and routing recommendations
+description: Analyzes GitHub issues and produces severity, category, labels, and assignee recommendations
 author: ashishpatel26
 language: python
-framework: langchain
-tags: [github, devops, triage, issue-management, automation]
-industry: software-development
+framework: langgraph
+tags: [github, issue, triage, langgraph, multi-provider]
+industry: devops
 difficulty: intermediate
-llm: gpt-4o-mini
+llm: multi-provider (openai, anthropic, google, ollama)
 entrypoint: agent.py
 requirements: requirements.txt
