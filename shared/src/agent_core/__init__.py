@@ -12,6 +12,7 @@ from agent_core.logging import get_logger, setup_logging
 from agent_core.errors import AgentError, ValidationError, ConfigurationError
 from agent_core.validation import validate_input, ValidationResult
 from agent_core.telemetry import setup_telemetry, trace_agent_call
+from agent_core.llm import get_llm
 from agent_core.utils import load_env, redact_secrets
 
 __all__ = [
@@ -31,6 +32,7 @@ __all__ = [
     "ValidationResult",
     "setup_telemetry",
     "trace_agent_call",
+    "get_llm",
     "load_env",
     "redact_secrets",
 ]
