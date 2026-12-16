@@ -11,7 +11,6 @@ Usage:
 """
 
 import ast
-import os
 from typing import Any
 
 from agent_core.adapters import LangChainAdapter
@@ -144,10 +143,11 @@ class DocumentationWriterAgent(LangChainAdapter):
 
         # If it looks like a file path, read it
         if code and (code.endswith(".py") or code.endswith(".pyw")):
-            if os.path.exists(code):
-                with open(code) as f:
+            code_path = Path(code)
+            if code_path.exists():
+                with code_path.open() as f:
                     code = f.read()
-                filename = os.path.splitext(os.path.basename(code))[0]
+                filename = code_path.stem
             else:
                 logger.warning(f"File not found: {code}, treating as direct code")
 
@@ -297,9 +297,9 @@ def create_documentation_writer_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -317,12 +317,13 @@ def create_documentation_writer_cli():
             raise typer.Exit(1)
 
         if file:
-            if not os.path.exists(file):
+            file_path = Path(file)
+            if not file_path.exists():
                 console.print(f"[red]File not found: {file}[/red]")
                 raise typer.Exit(1)
-            with open(file) as f:
+            with file_path.open() as f:
                 code = f.read()
-            filename = os.path.basename(file)
+            filename = file_path.name
         else:
             code = code
             filename = "module.py"

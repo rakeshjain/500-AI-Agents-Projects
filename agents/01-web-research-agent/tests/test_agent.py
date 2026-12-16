@@ -19,7 +19,8 @@ class TestWebResearchAgent:
         # Import here to avoid import issues if shared not installed
         import sys
         sys.path.insert(0, "../../shared/src")
-        from agents.web_research_agent import WebResearchAgent
+        sys.path.insert(0, "..")
+        from web_research_agent import WebResearchAgent
 
         agent = WebResearchAgent()
         # Replace LLM with mock
