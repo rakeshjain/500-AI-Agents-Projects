@@ -1,11 +1,11 @@
-title: recipe-recommendation-agent
-description: Suggests recipes from available ingredients with instructions and nutrition info
+title: recipe-agent
+description: Suggests recipes based on available ingredients, dietary restrictions, and time constraints
 author: ashishpatel26
 language: python
 framework: langchain
-tags: [recipes, food, nutrition, recommendation]
+tags: [recipe, cooking, nutrition, meal-planning, langchain, multi-provider]
 industry: food
 difficulty: beginner
-llm: gpt-4o-mini
+llm: multi-provider (openai, anthropic, google, ollama)
 entrypoint: agent.py
 requirements: requirements.txt
