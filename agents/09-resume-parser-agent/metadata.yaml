@@ -1,11 +1,11 @@
 title: resume-parser-agent
-description: Parses resumes to structured JSON and scores candidate fit against job descriptions
+description: Extracts structured information from resume text/PDF and provides job fit analysis
 author: ashishpatel26
 language: python
 framework: langchain
-tags: [hr, recruitment, resume, nlp, parsing]
+tags: [resume, parsing, hr, langchain, multi-provider]
 industry: human-resources
 difficulty: beginner
-llm: gpt-4o-mini
+llm: multi-provider (openai, anthropic, google, ollama)
 entrypoint: agent.py
 requirements: requirements.txt
