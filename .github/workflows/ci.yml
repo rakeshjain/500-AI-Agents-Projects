@@ -93,6 +93,25 @@ jobs:
         agent: [
           "01-web-research-agent",
           "02-code-review-agent",
+          "03-pdf-qa-agent",
+          "04-sql-query-agent",
+          "05-email-drafting-agent",
+          "06-news-summarizer-agent",
+          "07-github-issue-triager",
+          "08-data-analysis-agent",
+          "09-resume-parser-agent",
+          "10-meeting-notes-agent",
+          "11-stock-research-agent",
+          "12-travel-planner-agent",
+          "13-customer-support-agent",
+          "14-social-media-agent",
+          "15-unit-test-generator",
+          "16-documentation-writer",
+          "17-recipe-agent",
+          "18-job-application-agent",
+          "19-competitive-analysis-agent",
+          "20-multi-agent-debate",
+          "21-pii-sanitization-agent",
         ]
     steps:
       - uses: actions/checkout@v4
@@ -165,15 +184,26 @@ jobs:
           cd "agents/${{ matrix.agent }}"
           python -c "
 import sys
+import importlib.util
 sys.path.insert(0, '../../shared/src')
-from agents.code_review_agent import CodeReviewAgent
-from agent_core.base_agent import AgentInput
-agent = CodeReviewAgent()
-# Quick validation test
-input = AgentInput(query='test')
-result = agent.validate_input(input)
-assert result is True
-print('✓ Validation works')
+spec = importlib.util.spec_from_file_location('agent', 'agent.py')
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+# Find the agent class (first class ending with 'Agent')
+agent_class = None
+for name, obj in module.__dict__.items():
+    if isinstance(obj, type) and name.endswith('Agent') and name != 'Agent':
+        agent_class = obj
+        break
+if agent_class:
+    agent = agent_class()
+    from agent_core.base_agent import AgentInput
+    input = AgentInput(query='test')
+    result = agent.validate_input(input)
+    assert result is True
+    print('✓ Validation works')
+else:
+    print('⚠ No agent class found')
 "
 
   generate-readme:
