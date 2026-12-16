@@ -7,17 +7,28 @@ README, API reference, docstrings, and usage examples.
 Usage:
     python agent.py --file path/to/module.py
     python agent.py --file src/utils.py --format readme
+    python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file module.py
 """
 
 import argparse
 import ast
 import os
+import re
+from typing import Any
 
-from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from langchain_core.runnables import Runnable, RunnableLambda
 
-load_dotenv()
+from agent_core.adapters import LangChainAdapter
+from agent_core.base_agent import AgentInput, AgentOutput
+from agent_core.config import AgentConfig
+from agent_core.llm import get_llm
+from agent_core.cli import create_cli
+from agent_core.logging import get_logger
+from agent_core.validation import validate_agent_input
+
+
+logger = get_logger(__name__)
 
 
 def extract_structure(code: str) -> str:
@@ -40,7 +51,8 @@ def extract_structure(code: str) -> str:
                         structure.append(f"  {prefix} {item.name}({', '.join(args)})")
 
         return "\n".join(structure)
-    except Exception:
+    except Exception as e:
+        logger.warning(f"Could not parse structure: {e}")
         return "Could not parse structure"
 
 
@@ -56,6 +68,7 @@ Include:
 7. Error Handling section
 
 Write in clear, developer-friendly markdown. Be specific and concrete."""
+
 
 DOCSTRING_PROMPT = """Add comprehensive Google-style docstrings to every function and class that lacks them.
 
@@ -82,27 +95,128 @@ def function(param: type) -> return_type:
 Return the complete updated Python file with docstrings added."""
 
 
-def generate_readme(code: str, filename: str) -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
-    structure = extract_structure(code)
-    messages = [
-        SystemMessage(content=README_PROMPT),
-        HumanMessage(content=f"File: {filename}\n\nCode structure:\n{structure}\n\nFull code:\n```python\n{code[:3000]}\n```"),
-    ]
-    return llm.invoke(messages).content
+class DocumentationWriterAgent(LangChainAdapter):
+    """Documentation Writer Agent using LangChain."""
+
+    name = "Documentation Writer Agent"
+    description = "Generates comprehensive documentation for Python modules: README, API reference, docstrings, and usage examples"
+    version = "1.0.0"
+    framework = "langchain"
+
+    def __init__(self, config: AgentConfig | None = None):
+        super().__init__(config)
+
+    def build_runnable(self) -> Runnable:
+        def generate_docs(inputs: dict[str, Any]) -> dict[str, Any]:
+            code = inputs["code"]
+            filename = inputs.get("filename", "module")
+            format_type = inputs.get("format", "both")
+
+            llm = get_llm(self.config, temperature=0)
+
+            structure = extract_structure(code)
+
+            results = {}
+
+            if format_type in ("readme", "both"):
+                readme_messages = [
+                    SystemMessage(content=README_PROMPT),
+                    HumanMessage(content=f"File: {filename}\n\nCode structure:\n{structure}\n\nFull code:\n```python\n{code[:3000]}\n```"),
+                ]
+                readme_response = llm.invoke(readme_messages)
+                results["readme"] = readme_response.content
+
+            if format_type in ("docstrings", "both"):
+                docstring_messages = [
+                    SystemMessage(content=DOCSTRING_PROMPT),
+                    HumanMessage(content=f"Add docstrings to this Python file ({filename}):\n\n```python\n{code}\n```"),
+                ]
+                docstring_response = llm.invoke(docstring_messages)
+                docstring_content = docstring_response.content
+                # Clean markdown fences
+                if "```python" in docstring_content:
+                    docstring_content = docstring_content.split("```python")[1].split("```")[0].strip()
+                results["docstrings"] = docstring_content
+
+            return results
+
+        return RunnableLambda(generate_docs)
+
+    def map_input_to_runnable(self, input: AgentInput) -> dict[str, Any]:
+        code = input.query
+        filename = input.context.get("filename", "module")
+        format_type = input.context.get("format", "both")
+
+        # If it looks like a file path, read it
+        if code and (code.endswith(".py") or code.endswith(".pyw")):
+            if os.path.exists(code):
+                with open(code) as f:
+                    code = f.read()
+                filename = os.path.splitext(os.path.basename(code))[0]
+            else:
+                logger.warning(f"File not found: {code}, treating as direct code")
+
+        return {"code": code, "filename": filename, "format": format_type}
+
+    def map_result_to_output(self, result: Any) -> AgentOutput:
+        if isinstance(result, dict):
+            parts = []
+            if "readme" in result:
+                parts.append(f"# README\n\n{result['readme']}")
+            if "docstrings" in result:
+                parts.append(f"# Documented Code\n\n```python\n{result['docstrings']}\n```")
+            content = "\n\n---\n\n".join(parts)
+        else:
+            content = str(result)
+
+        return AgentOutput(
+            result=content,
+            success=bool(content),
+            metadata={"type": "documentation"},
+        )
+
+    def validate_input(self, input: AgentInput) -> bool:
+        result = validate_agent_input(input)
+        return result.is_valid
 
 
-def add_docstrings(code: str, filename: str) -> str:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)
-    messages = [
-        SystemMessage(content=DOCSTRING_PROMPT),
-        HumanMessage(content=f"Add docstrings to this Python file ({filename}):\n\n```python\n{code}\n```"),
-    ]
-    result = llm.invoke(messages).content
-    # Clean markdown fences
-    if "```python" in result:
-        result = result.split("```python")[1].split("```")[0].strip()
-    return result
+README_PROMPT = """You are a technical documentation expert. Generate a complete, professional README.md for this Python module.
+
+Include:
+1. Module title and one-line description
+2. Features list (bullet points)
+3. Installation section
+4. Quick Start with working code example
+5. API Reference (each public function/class with parameters, return type, example)
+6. Configuration (environment variables if any)
+7. Error Handling section
+
+Write in clear, developer-friendly markdown. Be specific and concrete."""
+
+
+DOCSTRING_PROMPT = """Add comprehensive Google-style docstrings to every function and class that lacks them.
+
+Format:
+```
+def function(param: type) -> return_type:
+    \"\"\"One-line summary.
+
+    Args:
+        param: Description of parameter.
+
+    Returns:
+        Description of return value.
+
+    Raises:
+        ErrorType: When this error is raised.
+
+    Example:
+        >>> function(value)
+        expected_output
+    \"\"\"
+```
+
+Return the complete updated Python file with docstrings added."""
 
 
 SAMPLE_CODE = r'''
@@ -152,44 +266,126 @@ class UserValidator:
 '''
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Documentation Writer Agent")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--file", help="Python file to document")
-    group.add_argument("--code", help="Inline code to document")
-    parser.add_argument("--format", choices=["readme", "docstrings", "both"], default="both", help="Documentation format to generate")
-    args = parser.parse_args()
+def create_documentation_writer_cli():
+    """Create CLI with documentation writer specific options."""
+    import typer
+    from rich.console import Console
 
-    if args.file:
-        with open(args.file) as f:
-            code = f.read()
-        filename = os.path.basename(args.file)
-    elif args.code:
-        code = args.code
-        filename = "module.py"
-    else:
-        code = SAMPLE_CODE
-        filename = "validators.py"
-        print("\n📝 Using sample validators module")
+    console = Console()
 
-    print(f"\n✍️  Generating documentation for: {filename}\n")
+    app = typer.Typer(
+        name="documentation-writer-agent",
+        help="Documentation Writer Agent - Generates comprehensive documentation for Python modules",
+        add_completion=False,
+        rich_markup_mode="rich",
+    )
 
-    if args.format in ("readme", "both"):
-        print("📄 Generating README...")
-        readme = generate_readme(code, filename)
-        readme_file = f"README_{filename.replace('.py', '')}.md"
-        with open(readme_file, "w") as f:
-            f.write(readme)
-        print(f"✅ README saved to: {readme_file}")
+    config = AgentConfig()
+    agent = DocumentationWriterAgent(config)
 
-    if args.format in ("docstrings", "both"):
-        print("📝 Adding docstrings...")
-        documented_code = add_docstrings(code, filename)
-        output_file = f"documented_{filename}"
-        with open(output_file, "w") as f:
-            f.write(documented_code)
-        print(f"✅ Documented code saved to: {output_file}")
+    @app.callback(invoke_without_command=True)
+    def main(
+        ctx: typer.Context,
+        file: str = typer.Option(None, "--file", "-f", help="Python file to document"),
+        code: str = typer.Option(None, "--code", "-c", help="Inline code to document"),
+        format: str = typer.Option("both", "--format", help="Documentation format: readme, docstrings, both"),
+        model: str = typer.Option(config.default_model, "--model", "-m", help="LLM model"),
+        temperature: float = typer.Option(config.temperature, "--temperature", "-t", help="Temperature"),
+        provider: str = typer.Option(config.provider.value, "--provider", "-p", help="LLM provider"),
+        verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose output"),
+        json_output: bool = typer.Option(False, "--json", "-j", help="JSON output"),
+    ):
+        from agent_core.config import get_config, LLMProvider
+
+        cfg = get_config()
+        cfg.default_model = model
+        cfg.temperature = temperature
+        try:
+            cfg.provider = LLMProvider(provider.lower())
+        except ValueError:
+            console.print(f"[red]Invalid provider: {provider}[/red]")
+            raise typer.Exit(1)
+
+        if verbose:
+            cfg.log_level = "DEBUG"
+
+        from agent_core.logging import setup_logging
+        setup_logging(cfg.log_level)
+
+        # Create fresh agent with updated config
+        agent = DocumentationWriterAgent(config=cfg)
+
+        # Require either file or code
+        if not file and not code and ctx.invoked_subcommand is None:
+            console.print("[red]Either --file or --code is required[/red]")
+            console.print(ctx.get_help())
+            raise typer.Exit(1)
+
+        if file:
+            if not os.path.exists(file):
+                console.print(f"[red]File not found: {file}[/red]")
+                raise typer.Exit(1)
+            with open(file) as f:
+                code = f.read()
+            filename = os.path.basename(file)
+        else:
+            code = code
+            filename = "module.py"
+
+        input = AgentInput(
+            query=code,
+            context={"filename": filename, "format": format},
+        )
+
+        console.print(f"[bold cyan]Generating documentation for: {filename} (format: {format})[/bold cyan]")
+        output = agent.execute(input)
+
+        if json_output:
+            import json
+            console.print(json.dumps(output.to_dict(), indent=2))
+        else:
+            if output.success:
+                console.print(f"\n[bold green]Documentation Generated![/bold green]")
+                console.print("=" * 60)
+                console.print(output.result)
+            else:
+                console.print(f"[red]Error:[/red] {output.error}")
+                raise typer.Exit(1)
+
+    @app.command("info")
+    def info():
+        """Show agent information."""
+        from rich.table import Table
+        table = Table(title=f"{agent.name} v{agent.version}")
+        table.add_column("Property", style="cyan")
+        table.add_column("Value", style="white")
+        table.add_row("Name", agent.name)
+        table.add_row("Description", agent.description)
+        table.add_row("Version", agent.version)
+        table.add_row("Framework", agent.framework)
+        table.add_row("Default Model", config.default_model)
+        console.print(table)
+
+    @app.command("formats")
+    def list_formats():
+        """List supported output formats."""
+        from rich.table import Table
+        table = Table(title="Supported Formats")
+        table.add_column("Format", style="cyan")
+        table.add_column("Description", style="white")
+        for fmt, desc in {
+            "readme": "Generate README.md with features, API reference, examples",
+            "docstrings": "Add Google-style docstrings to Python code",
+            "both": "Generate both README and docstrings",
+        }.items():
+            table.add_row(fmt, desc)
+        console.print(table)
+
+    return app
+
+
+app = create_documentation_writer_cli()
 
 
 if __name__ == "__main__":
-    main()
+    app()
