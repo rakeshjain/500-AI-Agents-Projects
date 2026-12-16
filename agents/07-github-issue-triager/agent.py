@@ -152,7 +152,7 @@ class GitHubIssueTriager(LangGraphAdapter):
         r = requests.get(api_url, headers=headers, timeout=10)
         r.raise_for_status()
         data = r.json()
-        return data["title"], data.get("body", ""), [l["name"] for l in data.get("labels", [])]
+        return data["title"], data.get("body", ""), [label["name"] for label in data.get("labels", [])]
 
     def map_state_to_output(self, state: dict) -> AgentOutput:
         result = state.get("triage_result", {})
@@ -223,9 +223,9 @@ def create_github_triager_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -241,7 +241,7 @@ def create_github_triager_cli():
         # Create fresh agent with updated config
         agent = GitHubIssueTriager(config=cfg)
 
-        label_list = [l.strip() for l in labels.split(",")] if labels else []
+        label_list = [label.strip() for label in labels.split(",")] if labels else []
 
         input = AgentInput(
             query=title if title else issue_url,
