@@ -18,9 +18,18 @@ class TestWebResearchAgent:
         """Create agent with mocked LLM."""
         # Import here to avoid import issues if shared not installed
         import sys
+        import importlib.util
         sys.path.insert(0, "../../shared/src")
-        sys.path.insert(0, "..")
-        from web_research_agent import WebResearchAgent
+        spec = importlib.util.spec_from_file_location("agent", "../agent.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        WebResearchAgent = None
+        for name, obj in module.__dict__.items():
+            if isinstance(obj, type) and name.endswith("Agent") and name != "Agent":
+                WebResearchAgent = obj
+                break
+        if WebResearchAgent is None:
+            raise ImportError("WebResearchAgent class not found")
 
         agent = WebResearchAgent()
         # Replace LLM with mock
