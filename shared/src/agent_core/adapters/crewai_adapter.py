@@ -4,14 +4,16 @@ CrewAI adapter for BaseAgent interface.
 Wraps a CrewAI Crew to conform to the BaseAgent interface.
 """
 
-from typing import Any, Callable
 from abc import abstractmethod
+from collections.abc import Callable
+from typing import Any
 
-from crewai import Crew, Process, Agent as CrewAIAgent, Task as CrewAITask
+from crewai import Agent as CrewAIAgent
+from crewai import Crew, Process
+from crewai import Task as CrewAITask
 
-from agent_core.base_agent import FrameworkAgent, AgentInput, AgentOutput, ValidationResult
+from agent_core.base_agent import AgentInput, AgentOutput, FrameworkAgent, ValidationResult
 from agent_core.config import AgentConfig
-from agent_core.logging import get_logger
 
 
 class CrewAIAdapter(FrameworkAgent):

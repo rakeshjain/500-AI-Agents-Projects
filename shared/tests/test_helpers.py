@@ -3,6 +3,7 @@ Test assertion helpers for agent outputs.
 """
 
 from typing import Any
+
 from agent_core.base_agent import AgentOutput
 
 
@@ -115,6 +116,7 @@ def mock_agent_run(agent, mock_responses: list[str]) -> AgentOutput:
     and restores the original LLM.
     """
     from shared.tests.mock_llm import MockLLM
+
     from agent_core.base_agent import AgentInput
 
     # Store original LLM getter if exists

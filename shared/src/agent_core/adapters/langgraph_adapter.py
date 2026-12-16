@@ -4,15 +4,15 @@ LangGraph adapter for BaseAgent interface.
 Wraps a LangGraph StateGraph to conform to the BaseAgent interface.
 """
 
-from typing import Any, Callable
 from abc import abstractmethod
+from collections.abc import Callable
+from typing import Any
 
-from langgraph.graph import StateGraph, END
+from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from agent_core.base_agent import FrameworkAgent, AgentInput, AgentOutput, ValidationResult
+from agent_core.base_agent import AgentInput, AgentOutput, FrameworkAgent, ValidationResult
 from agent_core.config import AgentConfig
-from agent_core.logging import get_logger
 
 
 class LangGraphAdapter(FrameworkAgent):

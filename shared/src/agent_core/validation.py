@@ -2,12 +2,12 @@
 Input validation utilities for agents.
 """
 
-from dataclasses import dataclass, field
-from typing import Any, Callable
 import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
 
 from agent_core.config import get_config
-from agent_core.errors import ValidationError
 
 
 @dataclass

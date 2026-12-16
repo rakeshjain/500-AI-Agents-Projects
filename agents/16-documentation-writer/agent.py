@@ -11,6 +11,7 @@ Usage:
 """
 
 import ast
+from pathlib import Path
 from typing import Any
 
 from agent_core.adapters import LangChainAdapter

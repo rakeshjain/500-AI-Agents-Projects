@@ -4,15 +4,15 @@ LangChain adapter for BaseAgent interface.
 Wraps LangChain agents/chains to conform to the BaseAgent interface.
 """
 
-from typing import Any, Callable
 from abc import abstractmethod
+from collections.abc import Callable
+from typing import Any
 
-from langchain_core.runnables import Runnable
 from langchain.agents import AgentExecutor
+from langchain_core.runnables import Runnable
 
-from agent_core.base_agent import FrameworkAgent, AgentInput, AgentOutput, ValidationResult
+from agent_core.base_agent import AgentInput, AgentOutput, FrameworkAgent, ValidationResult
 from agent_core.config import AgentConfig
-from agent_core.logging import get_logger
 
 
 class LangChainAdapter(FrameworkAgent):
@@ -172,8 +172,9 @@ class LangChainAgentAdapter(LangChainAdapter):
         if self._provided_executor:
             return self._provided_executor
 
+        from langchain.agents import AgentExecutor, create_react_agent
+
         from agent_core.llm import get_llm
-        from langchain.agents import create_react_agent, AgentExecutor
 
         llm = self._llm or get_llm(self.config)
 

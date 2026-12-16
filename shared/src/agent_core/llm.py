@@ -4,14 +4,12 @@ Multi-provider LLM abstraction.
 Provides a unified interface for creating LLM instances from different providers.
 """
 
-from typing import Any, Optional
 from functools import lru_cache
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
-from agent_core.config import AgentConfig, get_config, LLMProvider
-
+from agent_core.config import AgentConfig, LLMProvider, get_config
 
 # Optional imports - only loaded when needed
 _anthropic_available = False

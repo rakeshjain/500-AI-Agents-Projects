@@ -4,17 +4,17 @@ Standardized CLI for all agents.
 Provides consistent command-line interface across all agents.
 """
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
+
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
-from rich.syntax import Syntax
+from rich.table import Table
 
-from agent_core.config import AgentConfig, get_config, LLMProvider
-from agent_core.base_agent import BaseAgent, AgentInput, AgentOutput
+from agent_core.base_agent import AgentInput, AgentOutput, BaseAgent
+from agent_core.config import LLMProvider, get_config
 from agent_core.logging import setup_logging
-
 
 console = Console()
 

@@ -6,13 +6,13 @@ All agents should inherit from BaseAgent or use framework-specific adapters.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
 from datetime import datetime
+from typing import Any
 
 from agent_core.config import AgentConfig, get_config
-from agent_core.logging import get_logger
 from agent_core.errors import AgentError
-from agent_core.validation import ValidationResult, validate_input
+from agent_core.logging import get_logger
+from agent_core.validation import ValidationResult
 
 
 @dataclass
@@ -141,9 +141,9 @@ class BaseAgent(ABC):
             output.latency_ms = latency_ms
 
             if output.success:
-                self.logger.info(f"Agent completed successfully", extra={"latency_ms": latency_ms})
+                self.logger.info("Agent completed successfully", extra={"latency_ms": latency_ms})
             else:
-                self.logger.warning(f"Agent returned error", extra={"error": output.error, "latency_ms": latency_ms})
+                self.logger.warning("Agent returned error", extra={"error": output.error, "latency_ms": latency_ms})
 
             return output
 

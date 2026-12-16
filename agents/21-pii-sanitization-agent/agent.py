@@ -168,9 +168,9 @@ def create_pii_sanitization_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -182,11 +182,12 @@ def create_pii_sanitization_cli():
         PIISanitizationAgent(config=cfg)
 
         # Get input text
-        if args.file:
-            with open(args.file, encoding="utf-8") as f:
+        if file:
+            file_path = Path(file)
+            with file_path.open(encoding="utf-8") as f:
                 text = f.read()
-        elif args.text:
-            text = args.text
+        elif text:
+            text = text
         else:
             text = DEMO_TEXT
             console.print("[dim]No --text/--file provided. Running built-in demo.[/dim]\n")
@@ -263,7 +264,8 @@ def _argparse_main():
     args = parser.parse_args()
 
     if args.file:
-        with open(args.file, encoding="utf-8") as f:
+        file_path = Path(args.file)
+        with file_path.open(encoding="utf-8") as f:
             text = f.read()
     elif args.text:
         text = args.text

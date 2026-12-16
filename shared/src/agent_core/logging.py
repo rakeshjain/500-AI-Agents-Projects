@@ -5,16 +5,14 @@ Provides consistent log formatting with optional secret redaction.
 """
 
 import logging
-import sys
-from typing import Any
 from functools import wraps
+from typing import Any
 
-from rich.logging import RichHandler
 from rich.console import Console
+from rich.logging import RichHandler
 
 from agent_core.config import get_config
 from agent_core.utils import redact_secrets
-
 
 _console = Console(stderr=True)
 _logger_cache: dict[str, logging.Logger] = {}

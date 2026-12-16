@@ -6,11 +6,11 @@ for testing agent logic without calling real APIs.
 """
 
 from typing import Any
-from unittest.mock import MagicMock
+
+from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
-from langchain_core.callbacks import CallbackManagerForLLMRun
 
 
 class MockLLM(BaseChatModel):

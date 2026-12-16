@@ -2,10 +2,10 @@
 Common test fixtures and sample data for agent testing.
 """
 
-from typing import Any
-from agent_core.base_agent import AgentInput, AgentOutput
 from datetime import datetime
+from typing import Any
 
+from agent_core.base_agent import AgentInput, AgentOutput
 
 # Sample queries for different agent types
 SAMPLE_QUERIES = {

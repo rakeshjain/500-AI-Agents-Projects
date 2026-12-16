@@ -4,14 +4,13 @@ OpenTelemetry integration for agent observability.
 Provides tracing, metrics, and structured logging integration.
 """
 
-from typing import Any
-from functools import wraps
-from contextlib import contextmanager
 import os
+from contextlib import contextmanager
+from functools import wraps
+from typing import Any
 
 from agent_core.config import get_config
 from agent_core.logging import get_logger
-
 
 # OpenTelemetry imports (optional)
 _otel_available = False
@@ -19,14 +18,17 @@ _tracer = None
 _meter = None
 
 try:
-    from opentelemetry import trace, metrics
+    from opentelemetry import metrics, trace
+    from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+    from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import (
+        ConsoleMetricExporter,
+        PeriodicExportingMetricReader,
+    )
+    from opentelemetry.sdk.resources import SERVICE_NAME, Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
-    from opentelemetry.sdk.metrics import MeterProvider
-    from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader, ConsoleMetricExporter
-    from opentelemetry.sdk.resources import Resource, SERVICE_NAME
-    from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-    from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
     from opentelemetry.trace import SpanKind, Status, StatusCode
     _otel_available = True
 except ImportError:

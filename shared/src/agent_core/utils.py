@@ -2,17 +2,16 @@
 Common utilities for agents.
 """
 
+import hashlib
+import json
 import os
 import re
-import json
-import hashlib
-from pathlib import Path
-from typing import Any
 from datetime import datetime
 from functools import lru_cache
+from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
-
 
 # Secret patterns for redaction
 SECRET_PATTERNS = [

@@ -4,16 +4,16 @@ LlamaIndex adapter for BaseAgent interface.
 Wraps LlamaIndex query engines and agents to conform to the BaseAgent interface.
 """
 
-from typing import Any, Callable
 from abc import abstractmethod
+from collections.abc import Callable
+from typing import Any
 
 from llama_index.core import VectorStoreIndex
-from llama_index.core.query_engine import BaseQueryEngine
 from llama_index.core.chat_engine import BaseChatEngine
+from llama_index.core.query_engine import BaseQueryEngine
 
-from agent_core.base_agent import FrameworkAgent, AgentInput, AgentOutput, ValidationResult
+from agent_core.base_agent import AgentInput, AgentOutput, FrameworkAgent, ValidationResult
 from agent_core.config import AgentConfig
-from agent_core.logging import get_logger
 
 
 class LlamaIndexAdapter(FrameworkAgent):
@@ -185,9 +185,9 @@ class SimpleLlamaIndexAdapter(LlamaIndexAdapter):
         if self._provided_index:
             return self._provided_index
 
-        from llama_index.core import SimpleDirectoryReader
+        from llama_index.core import Settings, SimpleDirectoryReader
+
         from agent_core.llm import get_llm
-        from llama_index.core import Settings
 
         # Configure global settings
         Settings.llm = get_llm(self.config)
