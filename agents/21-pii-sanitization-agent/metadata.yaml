@@ -1,11 +1,11 @@
 title: pii-sanitization-agent
-description: Sanitizes PII from text before it reaches LLMs or external APIs, using the TrustBoost API — fail-closed, multilingual, on-chain proof
-author: teodorofodocrispin-cmyk
+description: Removes sensitive data (emails, phones, national IDs, bank accounts, API keys) from text using TrustBoost API
+author: ashishpatel26
 language: python
-framework: other
-tags: [privacy, pii, sanitization, compliance, security, safety]
-industry: general
+framework: custom
+tags: [pii, sanitization, privacy, security, trustboost, multi-provider]
+industry: privacy
 difficulty: beginner
-llm: none
+llm: multi-provider (openai, anthropic, google, ollama)
 entrypoint: agent.py
 requirements: requirements.txt
