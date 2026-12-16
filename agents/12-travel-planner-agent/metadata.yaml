@@ -1,11 +1,11 @@
 title: travel-planner-agent
-description: Multi-agent CrewAI system creating personalized travel itineraries with budget planning
+description: Multi-agent crew that creates personalized travel itineraries with research, activities, and budget analysis
 author: ashishpatel26
 language: python
 framework: crewai
-tags: [travel, planning, crewai, itinerary, budget]
+tags: [travel, planning, itinerary, crewai, multi-agent, multi-provider]
 industry: travel
 difficulty: intermediate
-llm: gpt-4o-mini
+llm: multi-provider (openai, anthropic, google, ollama)
 entrypoint: agent.py
 requirements: requirements.txt
