@@ -10,7 +10,7 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file data.csv --question "Top products"
 """
 
-import os
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -93,11 +93,12 @@ class DataAnalysisAgent(LangChainAgentAdapter):
 
     def _load_data(self):
         """Load data from file or create sample."""
-        if self._file_path == "sample_data.csv" and not os.path.exists("sample_data.csv"):
+        file_path = Path(self._file_path)
+        if self._file_path == "sample_data.csv" and not Path("sample_data.csv").exists():
             logger.info("Creating sample sales dataset...")
             self._df = create_sample_data("sample_data.csv")
         else:
-            ext = os.path.splitext(self._file_path)[1].lower()
+            ext = file_path.suffix.lower()
             if ext in (".xlsx", ".xls"):
                 self._df = pd.read_excel(self._file_path)
             else:
@@ -158,9 +159,9 @@ def create_data_analysis_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"

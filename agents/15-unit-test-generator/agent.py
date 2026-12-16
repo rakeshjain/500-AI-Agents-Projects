@@ -10,7 +10,7 @@ Usage:
     python agent.py --provider anthropic --model claude-3-5-sonnet-20241022 --file module.py
 """
 
-import os
+from pathlib import Path
 from typing import Any
 
 from agent_core.adapters import LangChainAdapter
@@ -115,10 +115,11 @@ class UnitTestGeneratorAgent(LangChainAdapter):
 
         # If it looks like a file path, read it
         if code and (code.endswith(".py") or code.endswith(".pyw")):
-            if os.path.exists(code):
-                with open(code) as f:
+            code_path = Path(code)
+            if code_path.exists():
+                with code_path.open() as f:
                     code = f.read()
-                filename = os.path.splitext(os.path.basename(code))[0]
+                filename = code_path.stem
             else:
                 logger.warning(f"File not found: {code}, treating as direct code")
 
@@ -179,9 +180,9 @@ def create_unit_test_generator_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -199,12 +200,13 @@ def create_unit_test_generator_cli():
             raise typer.Exit(1)
 
         if file:
-            if not os.path.exists(file):
+            file_path = Path(file)
+            if not file_path.exists():
                 console.print(f"[red]File not found: {file}[/red]")
                 raise typer.Exit(1)
-            with open(file) as f:
+            with file_path.open() as f:
                 code = f.read()
-            module_name = os.path.splitext(os.path.basename(file))[0]
+            module_name = file_path.stem
         else:
             code = code
             module_name = "module"
@@ -230,7 +232,7 @@ def create_unit_test_generator_cli():
 
                 # Determine output file
                 output_file = output or f"test_{module_name}.py"
-                with open(output_file, "w") as f:
+                with Path(output_file).open("w") as f:
                     f.write(tests)
 
                 console.print("\n[bold green]Tests generated![/bold green]")

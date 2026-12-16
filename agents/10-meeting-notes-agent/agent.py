@@ -11,9 +11,9 @@ Usage:
 """
 
 import json
-import os
 import re
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 from agent_core.adapters import LangChainAdapter
@@ -140,8 +140,9 @@ class MeetingNotesAgent(LangChainAdapter):
 
         # If it looks like a file path, read it
         if transcript and (transcript.endswith(".txt") or transcript.endswith(".md")):
-            if os.path.exists(transcript):
-                with open(transcript) as f:
+            transcript_path = Path(transcript)
+            if transcript_path.exists():
+                with transcript_path.open() as f:
                     transcript = f.read()
             else:
                 logger.warning(f"File not found: {transcript}, treating as direct text")
@@ -205,9 +206,9 @@ def create_meeting_notes_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
@@ -242,10 +243,11 @@ def create_meeting_notes_cli():
 
                 # Save to file
                 if output:
-                    if os.path.exists(output) and output == "meeting_notes.md":
+                    output_path = Path(output)
+                    if output_path.exists() and output == "meeting_notes.md":
                         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                         output = f"meeting_notes_{stamp}.md"
-                    with open(output, "w") as f:
+                    with Path(output).open("w") as f:
                         f.write(output.result)
                     console.print(f"\n[dim]Saved to: {output}[/dim]")
             else:

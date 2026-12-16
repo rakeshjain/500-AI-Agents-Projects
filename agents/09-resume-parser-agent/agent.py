@@ -12,7 +12,6 @@ Usage:
 """
 
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any
@@ -81,13 +80,13 @@ def read_resume_text(path: str) -> str:
     if path.suffix.lower() == ".pdf":
         try:
             import pypdf
-            with open(path, "rb") as f:
+            with path.open("rb") as f:
                 reader = pypdf.PdfReader(f)
                 return "\n".join(page.extract_text() for page in reader.pages)
         except ImportError:
             logger.warning("pypdf not installed. Install with: pip install pypdf")
             raise
-    with open(path) as f:
+    with path.open() as f:
         return f.read()
 
 
@@ -170,7 +169,8 @@ class ResumeParserAgent(LangChainAdapter):
 
         # If it looks like a file path, read it
         if resume_text and (resume_text.endswith(".txt") or resume_text.endswith(".pdf")):
-            if os.path.exists(resume_text):
+            resume_path = Path(resume_text)
+            if resume_path.exists():
                 resume_text = read_resume_text(resume_text)
             else:
                 logger.warning(f"File not found: {resume_text}, treating as direct text")
@@ -252,9 +252,9 @@ def create_resume_parser_cli():
         cfg.temperature = temperature
         try:
             cfg.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         if verbose:
             cfg.log_level = "DEBUG"
