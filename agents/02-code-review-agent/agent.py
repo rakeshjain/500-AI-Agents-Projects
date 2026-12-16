@@ -1,5 +1,5 @@
 """
-Code Review Agent using LangChain.
+Code Review Agent using LangGraph.
 
 Reviews code for bugs, security issues, style violations, and
 suggests improvements. Accepts a file path or inline code snippet.
@@ -11,16 +11,16 @@ Usage:
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, TypedDict
 
-from agent_core.adapters import LangChainAdapter
+from agent_core.adapters import LangGraphAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.config import AgentConfig
-from agent_core.llm import get_llm
 from agent_core.logging import get_logger
 from agent_core.validation import validate_agent_input
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.runnables import Runnable
+from langgraph.graph import END, StateGraph
+from langgraph.graph.message import add_messages
 
 logger = get_logger(__name__)
 
@@ -35,38 +35,49 @@ SYSTEM_PROMPT = """You are an expert code reviewer. Analyze the provided code an
 Format: Use markdown. Rate overall quality as: 🟢 Good / 🟡 Needs Work / 🔴 Critical Issues."""
 
 
-class CodeReviewAgent(LangChainAdapter):
-    """Code Review Agent using LangChain."""
+class ReviewState(TypedDict):
+    messages: Annotated[list, add_messages]
+    code: str
+    language: str
+    review: str
+
+
+class CodeReviewAgent(LangGraphAdapter):
+    """Code Review Agent using LangGraph."""
 
     name = "Code Review Agent"
     description = "Reviews code for bugs, security issues, style violations, and suggests improvements"
     version = "1.0.0"
-    framework = "langchain"
+    framework = "langgraph"
 
     def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
-        self._language = "python"
 
-    def build_runnable(self) -> Runnable:
-        llm = get_llm(self.config, temperature=0)
+    @property
+    def state_schema(self) -> type:
+        return ReviewState
 
-        def review_code(inputs: dict[str, Any]) -> dict[str, Any]:
-            code = inputs["code"]
-            language = inputs.get("language", "python")
+    def build_graph(self) -> StateGraph:
+        graph = StateGraph(self.state_schema)
+
+        def review_code(state: ReviewState) -> ReviewState:
+            llm = self.get_llm(temperature=0)
 
             messages = [
                 SystemMessage(content=SYSTEM_PROMPT),
-                HumanMessage(content=f"Review this {language} code:\n\n```{language}\n{code}\n```"),
+                HumanMessage(content=f"Review this {state['language']} code:\n\n```{state['language']}\n{state['code']}\n```"),
             ]
 
             response = llm.invoke(messages)
-            return {"review": response.content}
+            return {"review": response.content, "messages": [response]}
 
-        # Wrap as Runnable
-        from langchain_core.runnables import RunnableLambda
-        return RunnableLambda(review_code)
+        graph.add_node("review", review_code)
+        graph.set_entry_point("review")
+        graph.add_edge("review", END)
 
-    def map_input_to_runnable(self, input: AgentInput) -> dict[str, Any]:
+        return graph.compile()
+
+    def map_input_to_state(self, input: AgentInput) -> dict[str, Any]:
         # Extract code from query or context
         code = input.query
         language = input.context.get("language", "python")
@@ -82,19 +93,23 @@ class CodeReviewAgent(LangChainAdapter):
                           ".c": "c", ".cs": "csharp", ".rb": "ruby", ".php": "php"}
                 language = ext_map.get(path.suffix.lower(), language)
 
-        return {"code": code, "language": language}
+        return {
+            "code": code,
+            "language": language,
+            "messages": [],
+            "review": "",
+        }
 
-    def map_result_to_output(self, result: Any) -> AgentOutput:
-        review = result.get("review", "") if isinstance(result, dict) else str(result)
+    def map_state_to_output(self, state: dict[str, Any]) -> AgentOutput:
+        review = state.get("review", "")
         return AgentOutput(
             result=review,
             success=bool(review),
-            metadata={"language": self._language},
+            metadata={"language": state.get("language", "python")},
         )
 
-    def validate_input(self, input: AgentInput) -> bool:
-        result = validate_agent_input(input)
-        return result.is_valid
+    def validate_input(self, input: AgentInput):
+        return validate_agent_input(input)
 
 
 # CLI with extra options for file/code input

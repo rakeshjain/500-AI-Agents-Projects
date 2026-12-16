@@ -12,7 +12,6 @@ dependencies = [
     "langchain-core>=0.3.0,<0.4",
     "langchain-openai>=0.2.0,<0.3",
     "langgraph>=0.2.0,<0.3",
-    "crewai>=0.80.0,<0.81",
     "llama-index>=0.11.0,<0.12",
     "python-dotenv>=1.0.0,<2.0",
     "pydantic>=2.0,<3.0",
@@ -28,6 +27,19 @@ dependencies = [
 anthropic = ["langchain-anthropic>=0.2.0,<0.3"]
 google = ["langchain-google-genai>=1.0.0,<2.0"]
 ollama = ["langchain-ollama>=0.1.0,<0.2"]
+all = [
+    "crewai>=0.11.0,<0.12",
+    "langchain-tavily>=0.1.0,<0.2",
+    "yfinance>=0.2.44,<1.0",
+    "pypdf>=4.3.1,<5.0",
+    "pandas>=2.2.0,<3.0",
+    "openpyxl>=3.1.5,<4.0",
+    "langchain-experimental>=0.3.0,<0.4",
+    "langchain-community>=0.3.0,<0.4",
+    "langchain-text-splitters>=0.3.0,<0.4",
+    "faiss-cpu>=1.9.0,<2.0",
+    "requests>=2.31.0,<3.0",
+]
 dev = [
     "pytest>=8.0,<9.0",
     "pytest-mock>=3.12,<4.0",

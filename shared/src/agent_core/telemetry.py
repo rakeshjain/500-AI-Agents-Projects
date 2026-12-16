@@ -236,7 +236,7 @@ def trace_tool_call(tool_name: str):
             with trace_operation(
                 f"tool.{tool_name}",
                 {"tool.name": tool_name}
-            ) as span:
+            ):
                 result = func(*args, **kwargs)
                 return result
         return wrapper

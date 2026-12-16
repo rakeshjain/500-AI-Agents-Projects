@@ -85,8 +85,7 @@ class LangChainAdapter(FrameworkAgent):
         runnable = self.get_runnable()
         runnable_input = self.map_input_to_runnable(input)
 
-        for chunk in runnable.stream(runnable_input):
-            yield chunk
+        yield from runnable.stream(runnable_input)
 
 
 class SimpleLangChainAdapter(LangChainAdapter):

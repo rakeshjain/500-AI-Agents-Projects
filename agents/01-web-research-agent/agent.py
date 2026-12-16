@@ -16,7 +16,6 @@ from agent_core.adapters import LangGraphAdapter
 from agent_core.base_agent import AgentInput, AgentOutput
 from agent_core.cli import create_cli
 from agent_core.config import AgentConfig
-from agent_core.llm import get_llm
 from agent_core.logging import get_logger
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_tavily import TavilySearch
@@ -71,7 +70,7 @@ class WebResearchAgent(LangGraphAdapter):
             return {"search_results": results}
 
         def synthesize_report(state: ResearchState) -> ResearchState:
-            llm = get_llm(self.config, temperature=0)
+            llm = self.get_llm(temperature=0)
 
             results_text = "\n\n".join(
                 f"Source: {r.get('url', 'N/A')}\nTitle: {r.get('title', 'N/A')}\nContent: {r.get('content', '')[:500]}"
@@ -109,10 +108,9 @@ class WebResearchAgent(LangGraphAdapter):
             metadata={"search_results_count": len(state.get("search_results", []))},
         )
 
-    def validate_input(self, input: AgentInput) -> bool:
+    def validate_input(self, input: AgentInput):
         from agent_core.validation import validate_agent_input
-        result = validate_agent_input(input)
-        return result.is_valid
+        return validate_agent_input(input)
 
 
 # Create standardized CLI

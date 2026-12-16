@@ -4,10 +4,19 @@ Unit tests for Web Research Agent.
 Uses MockLLM to test agent logic without calling real APIs.
 """
 
-import pytest
-from agent_core.base_agent import AgentInput
-from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_valid_agent_output
+import sys
+from pathlib import Path
+
+# Add shared/tests to path for test utilities
+shared_tests_path = Path(__file__).parent.parent.parent.parent / "shared" / "tests"
+sys.path.insert(0, str(shared_tests_path))
+
+import importlib.util  # noqa: E402
+
+import pytest  # noqa: E402
+from agent_core.base_agent import AgentInput  # noqa: E402
+from mock_llm import MockLLM  # noqa: E402
+from test_helpers import assert_valid_agent_output  # noqa: E402
 
 
 class TestWebResearchAgent:
@@ -16,11 +25,8 @@ class TestWebResearchAgent:
     @pytest.fixture
     def agent(self):
         """Create agent with mocked LLM."""
-        # Import here to avoid import issues if shared not installed
-        import sys
-        import importlib.util
-        sys.path.insert(0, "../../shared/src")
-        spec = importlib.util.spec_from_file_location("agent", "../agent.py")
+        agent_path = Path(__file__).parent.parent / "agent.py"
+        spec = importlib.util.spec_from_file_location("agent", str(agent_path))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         WebResearchAgent = None
@@ -58,23 +64,25 @@ class TestWebResearchAgent:
     def test_validate_input_valid(self, agent):
         """Test input validation passes for valid query."""
         input = AgentInput(query="test query")
-        assert agent.validate_input(input) is True
+        result = agent.validate_input(input)
+        assert result.is_valid is True
 
     def test_validate_input_empty_query(self, agent):
         """Test input validation fails for empty query."""
-        input = AgentInput(query="")
-        assert agent.validate_input(input) is False
+        with pytest.raises(ValueError, match="query cannot be empty"):
+            AgentInput(query="")
 
     def test_validate_input_whitespace_only(self, agent):
         """Test input validation fails for whitespace-only query."""
-        input = AgentInput(query="   ")
-        assert agent.validate_input(input) is False
+        with pytest.raises(ValueError, match="query cannot be empty"):
+            AgentInput(query="   ")
 
     def test_validate_input_too_long(self, agent):
         """Test input validation fails for query exceeding max length."""
         long_query = "a" * 100001  # Exceeds default 100k limit
         input = AgentInput(query=long_query)
-        assert agent.validate_input(input) is False
+        result = agent.validate_input(input)
+        assert result.is_valid is False
 
     def test_map_input_to_state(self, agent):
         """Test mapping AgentInput to graph state."""
@@ -164,9 +172,12 @@ class TestWebResearchAgentCLI:
 
     def test_cli_creation(self):
         """Test CLI app is created without errors."""
-        import sys
-        sys.path.insert(0, "../../shared/src")
-        from agents.web_research_agent import app
+        import importlib.util
+        agent_path = Path(__file__).parent.parent / "agent.py"
+        spec = importlib.util.spec_from_file_location("agent", str(agent_path))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        app = module.app
 
         assert app is not None
         assert callable(app)

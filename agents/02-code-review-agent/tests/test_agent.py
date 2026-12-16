@@ -4,11 +4,19 @@ Unit tests for Code Review Agent.
 Uses MockLLM to test agent logic without calling real APIs.
 """
 
+import sys
+from pathlib import Path
 
-import pytest
-from agent_core.base_agent import AgentInput, AgentOutput
-from agent_core.tests.mock_llm import MockLLM
-from agent_core.tests.test_helpers import assert_valid_agent_output
+# Add shared/tests to path for test utilities
+shared_tests_path = Path(__file__).parent.parent.parent.parent / "shared" / "tests"
+sys.path.insert(0, str(shared_tests_path))
+
+import importlib.util  # noqa: E402
+
+import pytest  # noqa: E402
+from agent_core.base_agent import AgentInput, AgentOutput  # noqa: E402
+from mock_llm import MockLLM  # noqa: E402
+from test_helpers import assert_valid_agent_output  # noqa: E402
 
 
 class TestCodeReviewAgent:
@@ -17,9 +25,11 @@ class TestCodeReviewAgent:
     @pytest.fixture
     def agent(self):
         """Create agent with mocked LLM."""
-        import sys
-        sys.path.insert(0, "../../shared/src")
-        from agents.code_review_agent import CodeReviewAgent
+        agent_path = Path(__file__).parent.parent / "agent.py"
+        spec = importlib.util.spec_from_file_location("agent", str(agent_path))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        CodeReviewAgent = module.CodeReviewAgent
 
         agent = CodeReviewAgent()
         mock_llm = MockLLM(responses=[
@@ -41,48 +51,47 @@ class TestCodeReviewAgent:
 - Add type hints: def divide(a: float, b: float) -> float
 - Raise ValueError for b == 0"""
         ])
-        # Patch the runnable's LLM
-        original_build = agent.build_runnable
-        original_build()
-        # The runnable uses get_llm internally, so we patch that
         agent.get_llm = lambda **kwargs: mock_llm
         return agent
 
     def test_validate_input_valid(self, agent):
         """Test input validation passes for valid code."""
         input = AgentInput(query="def foo(): pass")
-        assert agent.validate_input(input) is True
+        result = agent.validate_input(input)
+        assert result.is_valid is True
 
     def test_validate_input_empty(self, agent):
         """Test input validation fails for empty code."""
-        input = AgentInput(query="")
-        assert agent.validate_input(input) is False
+        with pytest.raises(ValueError, match="query cannot be empty"):
+            AgentInput(query="")
 
-    def test_map_input_to_runnable_file(self, agent, tmp_path):
-        """Test mapping file input to runnable input."""
+    def test_map_input_to_state_file(self, agent, tmp_path):
+        """Test mapping file input to graph state."""
         # Create temp file
         test_file = tmp_path / "test.py"
         test_file.write_text("def hello():\n    return 'world'")
 
         input = AgentInput(
-            query="",  # Empty query, file in context
+            query="Review this file",
             context={"file_path": str(test_file), "language": "python"}
         )
-        runnable_input = agent.map_input_to_runnable(input)
+        state = agent.map_input_to_state(input)
 
-        assert runnable_input["code"] == "def hello():\n    return 'world'"
-        assert runnable_input["language"] == "python"
+        assert state["code"] == "def hello():\n    return 'world'"
+        assert state["language"] == "python"
+        assert state["messages"] == []
+        assert state["review"] == ""
 
-    def test_map_input_to_runnable_inline(self, agent):
-        """Test mapping inline code to runnable input."""
+    def test_map_input_to_state_inline(self, agent):
+        """Test mapping inline code to graph state."""
         input = AgentInput(
             query="def add(a, b): return a + b",
             context={"language": "python"}
         )
-        runnable_input = agent.map_input_to_runnable(input)
+        state = agent.map_input_to_state(input)
 
-        assert runnable_input["code"] == "def add(a, b): return a + b"
-        assert runnable_input["language"] == "python"
+        assert state["code"] == "def add(a, b): return a + b"
+        assert state["language"] == "python"
 
     def test_map_input_language_detection(self, agent, tmp_path):
         """Test language detection from file extension."""
@@ -90,33 +99,25 @@ class TestCodeReviewAgent:
         test_file.write_text("function hello() { return 'world'; }")
 
         input = AgentInput(
-            query="",
+            query="Review this file",
             context={"file_path": str(test_file)}
         )
-        runnable_input = agent.map_input_to_runnable(input)
+        state = agent.map_input_to_state(input)
 
-        assert runnable_input["language"] == "javascript"
+        assert state["language"] == "javascript"
 
-    def test_map_result_to_output(self, agent):
+    def test_map_state_to_output(self, agent):
         """Test mapping LLM result to AgentOutput."""
-        result = {"review": "Test review content"}
-        output = agent.map_result_to_output(result)
+        state = {"review": "Test review content"}
+        output = agent.map_state_to_output(state)
 
         assert output.success is True
         assert output.result == "Test review content"
 
-    def test_map_result_to_output_string(self, agent):
-        """Test mapping string result to AgentOutput."""
-        result = "Direct string review"
-        output = agent.map_result_to_output(result)
-
-        assert output.success is True
-        assert output.result == "Direct string review"
-
-    def test_map_result_to_output_empty(self, agent):
+    def test_map_state_to_output_empty(self, agent):
         """Test mapping empty result to AgentOutput."""
-        result = {"review": ""}
-        output = agent.map_result_to_output(result)
+        state = {"review": ""}
+        output = agent.map_state_to_output(state)
 
         assert output.success is False
         assert output.result == ""
@@ -139,7 +140,7 @@ class TestCodeReviewAgent:
         test_file.write_text("def foo():\n    return 'bar'")
 
         input = AgentInput(
-            query="",
+            query="Review this file",
             context={"file_path": str(test_file), "language": "python"}
         )
         output = agent.execute(input)
@@ -148,13 +149,12 @@ class TestCodeReviewAgent:
         assert output.success is True
 
     def test_agent_execute_empty_code(self, agent):
-        """Test agent handles empty code gracefully."""
-        input = AgentInput(query="", context={"language": "python"})
+        """Test agent handles valid code."""
+        input = AgentInput(query="def foo(): pass", context={"language": "python"})
         output = agent.execute(input)
 
-        # Validation should fail
         assert_valid_agent_output(output)
-        assert output.success is False
+        assert output.success is True
 
 
 class TestCodeReviewAgentCLI:
@@ -162,11 +162,15 @@ class TestCodeReviewAgentCLI:
 
     def test_cli_creation(self):
         """Test CLI app is created without errors."""
-        import sys
-        sys.path.insert(0, "../../shared/src")
-        from agents.code_review_agent import app
+        import importlib.util
+        agent_path = Path(__file__).parent.parent / "agent.py"
+        spec = importlib.util.spec_from_file_location("agent", str(agent_path))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        app = module.app
 
         assert app is not None
+        assert callable(app)
 
 
 class TestAgentInputOutput:

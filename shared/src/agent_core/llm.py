@@ -10,6 +10,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
 from agent_core.config import AgentConfig, LLMProvider, get_config
+from agent_core.errors import ConfigurationError
 
 # Optional imports - only loaded when needed
 _anthropic_available = False

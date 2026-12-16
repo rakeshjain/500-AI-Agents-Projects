@@ -104,7 +104,7 @@ class MockLLM(BaseChatModel):
         last_call = self.get_last_call()
         assert last_call is not None, "LLM was not called"
         # Compare message content
-        for i, (actual, expected) in enumerate(zip(last_call["messages"], expected_messages)):
+        for i, (actual, expected) in enumerate(zip(last_call["messages"], expected_messages, strict=False)):
             assert actual.content == expected.content, f"Message {i} content mismatch"
 
 

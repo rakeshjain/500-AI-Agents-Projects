@@ -126,8 +126,7 @@ class LlamaIndexAdapter(FrameworkAgent):
         query = self.map_input_to_query(input)
         engine = self.get_query_engine()
 
-        for token in engine.stream_query(query):
-            yield token
+        yield from engine.stream_query(query)
 
 
 class SimpleLlamaIndexAdapter(LlamaIndexAdapter):

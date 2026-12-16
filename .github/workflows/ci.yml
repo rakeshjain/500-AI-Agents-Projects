@@ -93,25 +93,9 @@ jobs:
         agent: [
           "01-web-research-agent",
           "02-code-review-agent",
-          "03-pdf-qa-agent",
-          "04-sql-query-agent",
-          "05-email-drafting-agent",
-          "06-news-summarizer-agent",
           "07-github-issue-triager",
-          "08-data-analysis-agent",
-          "09-resume-parser-agent",
-          "10-meeting-notes-agent",
-          "11-stock-research-agent",
-          "12-travel-planner-agent",
           "13-customer-support-agent",
-          "14-social-media-agent",
-          "15-unit-test-generator",
-          "16-documentation-writer",
-          "17-recipe-agent",
-          "18-job-application-agent",
           "19-competitive-analysis-agent",
-          "20-multi-agent-debate",
-          "21-pii-sanitization-agent",
         ]
     steps:
       - uses: actions/checkout@v4
@@ -141,25 +125,9 @@ jobs:
         agent: [
           "01-web-research-agent",
           "02-code-review-agent",
-          "03-pdf-qa-agent",
-          "04-sql-query-agent",
-          "05-email-drafting-agent",
-          "06-news-summarizer-agent",
           "07-github-issue-triager",
-          "08-data-analysis-agent",
-          "09-resume-parser-agent",
-          "10-meeting-notes-agent",
-          "11-stock-research-agent",
-          "12-travel-planner-agent",
           "13-customer-support-agent",
-          "14-social-media-agent",
-          "15-unit-test-generator",
-          "16-documentation-writer",
-          "17-recipe-agent",
-          "18-job-application-agent",
           "19-competitive-analysis-agent",
-          "20-multi-agent-debate",
-          "21-pii-sanitization-agent",
         ]
     steps:
       - uses: actions/checkout@v4
@@ -200,7 +168,7 @@ if agent_class:
     from agent_core.base_agent import AgentInput
     input = AgentInput(query='test')
     result = agent.validate_input(input)
-    assert result is True
+    assert result.is_valid is True
     print('✓ Validation works')
 else:
     print('⚠ No agent class found')

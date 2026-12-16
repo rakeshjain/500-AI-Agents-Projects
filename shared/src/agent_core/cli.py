@@ -104,6 +104,9 @@ def create_cli(
     if extra_options:
         options.update(extra_options)
 
+    # Config instance shared across commands
+    config = get_config()
+
     @app.callback(invoke_without_command=True)
     def main(
         ctx: typer.Context,
@@ -117,7 +120,6 @@ def create_cli(
     ):
         """Run the agent with the given query."""
         # Setup logging
-        config = get_config()
         if verbose:
             config.log_level = "DEBUG"
         setup_logging(config.log_level)
@@ -142,9 +144,9 @@ def create_cli(
         config.temperature = temperature
         try:
             config.provider = LLMProvider(provider.lower())
-        except ValueError:
+        except ValueError as err:
             console.print(f"[red]Invalid provider: {provider}[/red]")
-            raise typer.Exit(1)
+            raise typer.Exit(1) from err
 
         # Create input and execute
         input = AgentInput(query=query)

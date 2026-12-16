@@ -88,8 +88,7 @@ class LangGraphAdapter(FrameworkAgent):
         initial_state = self.map_input_to_state(input)
         config = {"recursion_limit": self.config.langgraph_recursion_limit}
 
-        for chunk in graph.stream(initial_state, config=config, stream_mode="values"):
-            yield chunk
+        yield from graph.stream(initial_state, config=config, stream_mode="values")
 
     def get_state_schema(self) -> type:
         """Get the state schema for external inspection."""
